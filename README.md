@@ -20,13 +20,13 @@ pnpm build
 node dist/cli.js --cwd ../my-project --yes --dry-run
 ```
 
-| 参数 | 行为 |
-| --- | --- |
-| `--cwd <path>` | 指定包含 package.json 的目标目录，默认当前目录，不向上选择项目 |
-| `--dry-run` | 预览文件差异、依赖和安装命令，不写入、不备份、不安装 |
-| `-y, --yes` | 使用安全默认值；保留冲突内容并跳过关联工具 |
-| `--no-install` | 写入配置和依赖声明，输出后续安装命令 |
-| `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义 |
+| 参数                          | 行为                                                           |
+| ----------------------------- | -------------------------------------------------------------- |
+| `--cwd <path>`                | 指定包含 package.json 的目标目录，默认当前目录，不向上选择项目 |
+| `--dry-run`                   | 预览文件差异、依赖和安装命令，不写入、不备份、不安装           |
+| `-y, --yes`                   | 使用安全默认值；保留冲突内容并跳过关联工具                     |
+| `--no-install`                | 写入配置和依赖声明，输出后续安装命令                           |
+| `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义                                     |
 
 无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
 
@@ -63,12 +63,12 @@ package.json 仅修改明确批准的字段，保留未知字段、已有依赖�
 
 依赖安装在配置提交后进行，并校验所需依赖实际安装的版本。安装失败时保留配置、返回失败码并输出重试命令；不会尝试恢复 node_modules。再次执行会识别缺失依赖并重试安装。配置与依赖均已满足时，重复执行不新增备份、不改写文件、不重复安装。生成的 ESLint 文件通过纯数据注释记录框架、语言和运行环境选择，供再次执行时预填；该注释不授予覆盖权限，用户编辑仍会触发冲突处理。
 
-| 退出码 | 含义 |
-| --- | --- |
-| `0` | 完成、无需变更，或成功生成待安装配置 |
-| `1` | 写入或安装失败 |
-| `2` | 不支持的项目条件、参数条件或部分工具因冲突跳过 |
-| `130` | 用户取消交互 |
+| 退出码 | 含义                                           |
+| ------ | ---------------------------------------------- |
+| `0`    | 完成、无需变更，或成功生成待安装配置           |
+| `1`    | 写入或安装失败                                 |
+| `2`    | 不支持的项目条件、参数条件或部分工具因冲突跳过 |
+| `130`  | 用户取消交互                                   |
 
 ## 开发
 
@@ -76,6 +76,8 @@ package.json 仅修改明确批准的字段，保留未知字段、已有依赖�
 
 ```sh
 pnpm typecheck
+pnpm lint
+pnpm format:check
 pnpm test
 pnpm build
 pnpm test:smoke
@@ -83,4 +85,31 @@ pnpm test:smoke
 
 `test:smoke` 会联网安装打包产物，在临时独立项目中验证真实配置加载、源码检查、格式检查、dry-run 零写入和重复执行，并覆盖 npm/pnpm；失败时保留 fixture 目录供检查。CI 配置覆盖 Windows/Linux 与 Node 22/24。
 
-修改兼容表时同步运行配置冒烟矩阵；发布前通过全部检查，再执行 `pnpm pack` 检查产物。当前仓库实现不会自动发布到 npm。
+提交时 Husky 会通过 lint-staged 对暂存的 JS/TS 文件运行 ESLint 修复与 Prettier，并格式化暂存的 JSON/Markdown/YAML。`pnpm install` 通过 prepare 安装本仓库钩子；CI 可设置 `HUSKY=0` 跳过钩子安装。`pnpm check` 包含 lint、格式、类型、测试和构建检查。
+
+修改兼容表时同步运行配置冒烟矩阵。打包检查会验证文件白名单，确保 `.husky`、`.changeset`、测试和内部 workspace 源码不进入发布包。
+
+## 发布到 npm
+
+只发布根包 `vlint-cli`，命令名为 `vlint`；所有 `@vlint/*` 内部包保持 private。workspace 中显式包含根目录，供 Changesets 正确发现、更新和发布根包。
+
+首次发布保留当前 `1.0.0`。先将本次代码提交并推送到 GitHub，确认 CI 通过；登录有发布权限的 npm 账户后执行：
+
+```sh
+pnpm login --registry=https://registry.npmjs.org/
+pnpm whoami --registry=https://registry.npmjs.org/
+pnpm release
+git push --tags
+```
+
+`pnpm release` 先执行全部本地检查和真实打包冒烟测试，再调用 Changesets 发布并创建版本标签。npm 发布需要账户启用 2FA，或使用具备 bypass 2FA 权限的 granular token；按终端提示完成认证。详见 [npm 官方发布说明](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)。本项目不保存 npm 凭据，也不在普通 push/PR 时自动发布。
+
+后续每次用户可感知的改动执行 `pnpm changeset`，选择 `vlint-cli` 并填写版本类型与说明。发布准备时执行：
+
+```sh
+pnpm version-packages
+```
+
+它会更新根 package.json、CHANGELOG.md 和锁文件。检查并提交这些变更，等待 CI 通过，再执行 `pnpm release` 和 `git push --tags`。修改内部包的实现也记录到根包的 changeset；内部包不独立升级或发布。
+
+仅做发布前验证时运行 `pnpm release:check`，不会上传 npm。执行 `pnpm pack` 可生成本地发布归档。若包名已被其他账户占用，需先改名或取得发布权限；重新发布必须使用未发布的新版本号。

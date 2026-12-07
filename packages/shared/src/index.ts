@@ -124,12 +124,18 @@ export interface InstallResult {
 }
 
 export class VlintError extends Error {
-  constructor(message: string, public readonly exitCode = 1) {
-    super(message);
+  constructor(
+    message: string,
+    public readonly exitCode = 1,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
     this.name = 'VlintError';
   }
 }
 
 export class CancelledError extends VlintError {
-  constructor() { super('Operation cancelled. No configuration was written.', 130); }
+  constructor() {
+    super('Operation cancelled. No configuration was written.', 130);
+  }
 }

@@ -3,16 +3,63 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseAllDocuments } from 'yaml';
 import { hash, inspectInstalledVersions } from '@vlint/utils';
 import { VlintError } from '@vlint/shared';
-import type { FileSnapshot, PackageJson, ProjectSnapshot, Tool } from '@vlint/shared';
+import type {
+  FileSnapshot,
+  PackageJson,
+  ProjectSnapshot,
+  Tool,
+} from '@vlint/shared';
 
-export const ESLINT_CONFIGS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map(ext => `eslint.config.${ext}`);
-export const LEGACY_CONFIGS = ['.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.json', '.eslintrc.yaml', '.eslintrc.yml', '.eslintignore'];
-export const PRETTIER_CONFIGS = [
-  '.prettierrc', ...['json', 'json5', 'yml', 'yaml', 'js', 'cjs', 'mjs', 'toml', 'ts', 'mts', 'cts'].map(ext => `.prettierrc.${ext}`),
-  ...['js', 'cjs', 'mjs', 'ts', 'mts', 'cts'].map(ext => `prettier.config.${ext}`),
+export const ESLINT_CONFIGS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map(
+  (ext) => `eslint.config.${ext}`,
+);
+export const LEGACY_CONFIGS = [
+  '.eslintrc',
+  '.eslintrc.js',
+  '.eslintrc.cjs',
+  '.eslintrc.json',
+  '.eslintrc.yaml',
+  '.eslintrc.yml',
+  '.eslintignore',
 ];
-const LOCKS = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'];
-const CANDIDATES = ['package.json', ...ESLINT_CONFIGS, ...LEGACY_CONFIGS, ...PRETTIER_CONFIGS, '.prettierignore', 'tsconfig.json', 'pnpm-workspace.yaml', '.yarnrc.yml', ...LOCKS];
+export const PRETTIER_CONFIGS = [
+  '.prettierrc',
+  ...[
+    'json',
+    'json5',
+    'yml',
+    'yaml',
+    'js',
+    'cjs',
+    'mjs',
+    'toml',
+    'ts',
+    'mts',
+    'cts',
+  ].map((ext) => `.prettierrc.${ext}`),
+  ...['js', 'cjs', 'mjs', 'ts', 'mts', 'cts'].map(
+    (ext) => `prettier.config.${ext}`,
+  ),
+];
+const LOCKS = [
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+];
+const CANDIDATES = [
+  'package.json',
+  ...ESLINT_CONFIGS,
+  ...LEGACY_CONFIGS,
+  ...PRETTIER_CONFIGS,
+  '.prettierignore',
+  'tsconfig.json',
+  'pnpm-workspace.yaml',
+  '.yarnrc.yml',
+  ...LOCKS,
+];
 type DetectIO = Pick<typeof fs, 'readFile' | 'lstat' | 'realpath' | 'readdir'>;
 
 function missing(error: unknown): boolean {
@@ -22,10 +69,18 @@ function missing(error: unknown): boolean {
 async function snapshotFile(path: string, io: DetectIO): Promise<FileSnapshot> {
   try {
     const stat = await io.lstat(path);
-    if (stat.isSymbolicLink() || !stat.isFile()) throw new VlintError(`Expected a regular file, refusing unsafe path: ${path}`, 2);
+    if (stat.isSymbolicLink() || !stat.isFile())
+      throw new VlintError(
+        `Expected a regular file, refusing unsafe path: ${path}`,
+        2,
+      );
     const bytes = await io.readFile(path);
     // bun.lockb is only a package-manager signal, not a text configuration.
-    const content = path.endsWith('bun.lockb') ? '' : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    const content = path.endsWith('bun.lockb')
+      ? ''
+      : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+          bytes,
+        );
     return { path, content, hash: hash(bytes), mode: stat.mode };
   } catch (error) {
     if (missing(error)) return { path, content: null, hash: null };
@@ -35,27 +90,66 @@ async function snapshotFile(path: string, io: DetectIO): Promise<FileSnapshot> {
 
 function parseManifest(content: string, path: string): PackageJson {
   let parsed: unknown;
-  try { parsed = JSON.parse(content.replace(/^\uFEFF/, '')); }
-  catch { throw new VlintError(`Invalid package.json JSON: ${path}`, 2); }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new VlintError(`Expected a package.json object: ${path}`, 2);
+  try {
+    parsed = JSON.parse(content.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new VlintError(`Invalid package.json JSON: ${path}`, 2);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new VlintError(`Expected a package.json object: ${path}`, 2);
   const manifest = parsed as PackageJson;
-  for (const field of ['scripts', 'dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const) {
+  for (const field of [
+    'scripts',
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ] as const) {
     const value = manifest[field];
-    if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value) || Object.values(value).some(item => typeof item !== 'string'))) {
+    if (
+      value !== undefined &&
+      (!value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        Object.values(value).some((item) => typeof item !== 'string'))
+    ) {
       throw new VlintError(`Invalid package.json field: ${field}`, 2);
     }
   }
-  if (manifest.packageManager !== undefined && typeof manifest.packageManager !== 'string') throw new VlintError('Invalid packageManager field.', 2);
-  if (manifest.engines !== undefined && (!manifest.engines || typeof manifest.engines !== 'object' || Array.isArray(manifest.engines) || manifest.engines.node !== undefined && typeof manifest.engines.node !== 'string')) throw new VlintError('Invalid engines.node field.', 2);
+  if (
+    manifest.packageManager !== undefined &&
+    typeof manifest.packageManager !== 'string'
+  )
+    throw new VlintError('Invalid packageManager field.', 2);
+  if (
+    manifest.engines !== undefined &&
+    (!manifest.engines ||
+      typeof manifest.engines !== 'object' ||
+      Array.isArray(manifest.engines) ||
+      (manifest.engines.node !== undefined &&
+        typeof manifest.engines.node !== 'string'))
+  )
+    throw new VlintError('Invalid engines.node field.', 2);
   return manifest;
 }
 
-export async function detectProject(target: string, io: DetectIO = fs): Promise<ProjectSnapshot> {
+export async function detectProject(
+  target: string,
+  io: DetectIO = fs,
+): Promise<ProjectSnapshot> {
   const root = await io.realpath(resolve(target));
-  const local = await Promise.all(CANDIDATES.map(name => snapshotFile(join(root, name), io)));
-  const files = Object.fromEntries(local.map(file => [relative(root, file.path), file]));
+  const local = await Promise.all(
+    CANDIDATES.map((name) => snapshotFile(join(root, name), io)),
+  );
+  const files = Object.fromEntries(
+    local.map((file) => [relative(root, file.path), file]),
+  );
   const packageFile = files['package.json']!;
-  if (packageFile.content === null) throw new VlintError(`No package.json in ${root}. Specify an independent project with --cwd.`, 2);
+  if (packageFile.content === null)
+    throw new VlintError(
+      `No package.json in ${root}. Specify an independent project with --cwd.`,
+      2,
+    );
   const manifest = parseManifest(packageFile.content, packageFile.path);
   const guards = [...local];
   const blockers: string[] = [];
@@ -65,20 +159,49 @@ export async function detectProject(target: string, io: DetectIO = fs): Promise<
   while (true) {
     let parentManifest = manifest;
     if (directory !== root) {
-      const parentFiles = await Promise.all(['package.json', 'pnpm-workspace.yaml', ...ESLINT_CONFIGS, ...LEGACY_CONFIGS, ...PRETTIER_CONFIGS, '.prettierignore'].map(name => snapshotFile(join(directory, name), io)));
+      const parentFiles = await Promise.all(
+        [
+          'package.json',
+          'pnpm-workspace.yaml',
+          ...ESLINT_CONFIGS,
+          ...LEGACY_CONFIGS,
+          ...PRETTIER_CONFIGS,
+          '.prettierignore',
+        ].map((name) => snapshotFile(join(directory, name), io)),
+      );
       guards.push(...parentFiles);
-      const parentPackage = parentFiles.find(file => file.path === join(directory, 'package.json'))!;
-      parentManifest = parentPackage.content === null ? {} : parseManifest(parentPackage.content, parentPackage.path);
-      for (const file of parentFiles.filter(file => file.content !== null)) {
+      const parentPackage = parentFiles.find(
+        (file) => file.path === join(directory, 'package.json'),
+      )!;
+      parentManifest =
+        parentPackage.content === null
+          ? {}
+          : parseManifest(parentPackage.content, parentPackage.path);
+      for (const file of parentFiles.filter((file) => file.content !== null)) {
         const basename = relative(directory, file.path);
-        if (ESLINT_CONFIGS.includes(basename) || LEGACY_CONFIGS.includes(basename)) inheritedConfigs.eslint.push(file.path);
-        if (PRETTIER_CONFIGS.includes(basename) || basename === '.prettierignore') inheritedConfigs.prettier.push(file.path);
+        if (
+          ESLINT_CONFIGS.includes(basename) ||
+          LEGACY_CONFIGS.includes(basename)
+        )
+          inheritedConfigs.eslint.push(file.path);
+        if (
+          PRETTIER_CONFIGS.includes(basename) ||
+          basename === '.prettierignore'
+        )
+          inheritedConfigs.prettier.push(file.path);
       }
-      if (parentManifest.eslintConfig !== undefined) inheritedConfigs.eslint.push(`${directory}/package.json#eslintConfig`);
-      if (parentManifest.prettier !== undefined) inheritedConfigs.prettier.push(`${directory}/package.json#prettier`);
+      if (parentManifest.eslintConfig !== undefined)
+        inheritedConfigs.eslint.push(`${directory}/package.json#eslintConfig`);
+      if (parentManifest.prettier !== undefined)
+        inheritedConfigs.prettier.push(`${directory}/package.json#prettier`);
     }
-    const workspaceFile = guards.find(file => file.path === join(directory, 'pnpm-workspace.yaml'));
-    if (parentManifest.workspaces !== undefined || workspaceFile?.content !== null && workspaceFile?.content !== undefined) {
+    const workspaceFile = guards.find(
+      (file) => file.path === join(directory, 'pnpm-workspace.yaml'),
+    );
+    if (
+      parentManifest.workspaces !== undefined ||
+      (workspaceFile?.content !== null && workspaceFile?.content !== undefined)
+    ) {
       blockers.push(`Workspace projects are not supported in v1: ${directory}`);
     }
     const parent = dirname(directory);
@@ -86,63 +209,151 @@ export async function detectProject(target: string, io: DetectIO = fs): Promise<
     directory = parent;
   }
 
-  const dependencies = { ...manifest.peerDependencies, ...manifest.optionalDependencies, ...manifest.dependencies, ...manifest.devDependencies };
+  const dependencies = {
+    ...manifest.peerDependencies,
+    ...manifest.optionalDependencies,
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+  };
   const has = (name: string) => Object.hasOwn(dependencies, name);
   const ambiguities: string[] = [];
-  if (has('vue') && has('react')) ambiguities.push('Both Vue and React were detected. Choose the primary framework.');
+  if (has('vue') && has('react'))
+    ambiguities.push(
+      'Both Vue and React were detected. Choose the primary framework.',
+    );
   const framework = has('vue') ? 'vue' : has('react') ? 'react' : 'none';
-  if (has('next') || has('nuxt') || has('@nuxt/kit')) blockers.push('Next/Nuxt-specific configuration is not supported in v1.');
+  if (has('next') || has('nuxt') || has('@nuxt/kit'))
+    blockers.push('Next/Nuxt-specific configuration is not supported in v1.');
   const signals: string[] = [];
-  if (manifest.packageManager) signals.push(manifest.packageManager.split('@')[0]!);
-  const devManager = (manifest.devEngines as { packageManager?: { name?: unknown } } | undefined)?.packageManager?.name;
+  if (manifest.packageManager)
+    signals.push(manifest.packageManager.split('@')[0]!);
+  const devManager = (
+    manifest.devEngines as { packageManager?: { name?: unknown } } | undefined
+  )?.packageManager?.name;
   if (typeof devManager === 'string') signals.push(devManager);
-  for (const lock of LOCKS) if (files[lock]?.content !== null) signals.push(lock.startsWith('pnpm') ? 'pnpm' : lock.startsWith('yarn') ? 'yarn' : lock.startsWith('bun') ? 'bun' : 'npm');
+  for (const lock of LOCKS)
+    if (files[lock]?.content !== null)
+      signals.push(
+        lock.startsWith('pnpm')
+          ? 'pnpm'
+          : lock.startsWith('yarn')
+            ? 'yarn'
+            : lock.startsWith('bun')
+              ? 'bun'
+              : 'npm',
+      );
   if (files['.yarnrc.yml']?.content !== null) signals.push('yarn');
   const managerSignals = [...new Set(signals)];
-  const unsupportedManager = managerSignals.find(manager => manager !== 'npm' && manager !== 'pnpm') ?? null;
+  const unsupportedManager =
+    managerSignals.find((manager) => manager !== 'npm' && manager !== 'pnpm') ??
+    null;
   const managerConflict = managerSignals.length > 1;
-  const packageManager = managerConflict || unsupportedManager ? null : (managerSignals[0] as 'npm' | 'pnpm' | undefined) ?? 'npm';
+  const packageManager =
+    managerConflict || unsupportedManager
+      ? null
+      : ((managerSignals[0] as 'npm' | 'pnpm' | undefined) ?? 'npm');
   const configs: Record<Tool, string[]> = {
-    eslint: ESLINT_CONFIGS.filter(name => files[name]!.content !== null),
-    prettier: PRETTIER_CONFIGS.filter(name => files[name]!.content !== null),
+    eslint: ESLINT_CONFIGS.filter((name) => files[name]!.content !== null),
+    prettier: PRETTIER_CONFIGS.filter((name) => files[name]!.content !== null),
   };
-  if (manifest.prettier !== undefined) configs.prettier.push('package.json#prettier');
-  const legacyEslint = LEGACY_CONFIGS.filter(name => files[name]!.content !== null);
-  if (manifest.eslintConfig !== undefined) legacyEslint.push('package.json#eslintConfig');
+  if (manifest.prettier !== undefined)
+    configs.prettier.push('package.json#prettier');
+  const legacyEslint = LEGACY_CONFIGS.filter(
+    (name) => files[name]!.content !== null,
+  );
+  if (manifest.eslintConfig !== undefined)
+    legacyEslint.push('package.json#eslintConfig');
 
   // Broken lockfiles are diagnosed before any write or installation.
-  for (const name of ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml']) {
+  for (const name of [
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'pnpm-lock.yaml',
+  ]) {
     const content = files[name]?.content;
     if (content !== null && content !== undefined) {
       try {
-        const locks = name.endsWith('.yaml') ? parseAllDocuments(content).map(document => {
-          if (document.errors.length) throw new Error('Invalid YAML');
-          return document.toJS();
-        }) : [JSON.parse(content)];
-        if (!locks.length || locks.some(lock => !lock || typeof lock !== 'object' || Array.isArray(lock))) throw new Error('Expected object');
-      } catch { blockers.push(`Invalid lockfile: ${name}`); }
+        const locks = name.endsWith('.yaml')
+          ? parseAllDocuments(content).map((document) => {
+              if (document.errors.length) throw new Error('Invalid YAML');
+              return document.toJS();
+            })
+          : [JSON.parse(content)];
+        if (
+          !locks.length ||
+          locks.some(
+            (lock) => !lock || typeof lock !== 'object' || Array.isArray(lock),
+          )
+        )
+          throw new Error('Expected object');
+      } catch {
+        blockers.push(`Invalid lockfile: ${name}`);
+      }
     }
   }
-  const installed = await inspectInstalledVersions(root, [
-    'eslint', '@eslint/js', 'typescript', 'typescript-eslint', 'eslint-plugin-vue', 'vue-eslint-parser',
-    'eslint-plugin-react', 'eslint-plugin-react-hooks', 'globals', 'prettier', 'eslint-config-prettier',
-  ], io);
+  const installed = await inspectInstalledVersions(
+    root,
+    [
+      'eslint',
+      '@eslint/js',
+      'typescript',
+      'typescript-eslint',
+      'eslint-plugin-vue',
+      'vue-eslint-parser',
+      'eslint-plugin-react',
+      'eslint-plugin-react-hooks',
+      'globals',
+      'prettier',
+      'eslint-config-prettier',
+    ],
+    io,
+  );
   let previousChoices: ProjectSnapshot['previousChoices'];
-  const presetLine = files['eslint.config.mjs']?.content?.split(/\r?\n/).find(line => line.startsWith('// vlint-preset: '));
+  const presetLine = files['eslint.config.mjs']?.content
+    ?.split(/\r?\n/)
+    .find((line) => line.startsWith('// vlint-preset: '));
   if (presetLine) {
     try {
       const preset = JSON.parse(presetLine.slice('// vlint-preset: '.length));
-      if (preset.schema === 1 && ['none', 'vue', 'react'].includes(preset.framework) && ['js', 'ts'].includes(preset.language) && ['node', 'browser', 'both'].includes(preset.runtime)) {
-        previousChoices = { framework: preset.framework, language: preset.language, runtime: preset.runtime };
+      if (
+        preset.schema === 1 &&
+        ['none', 'vue', 'react'].includes(preset.framework) &&
+        ['js', 'ts'].includes(preset.language) &&
+        ['node', 'browser', 'both'].includes(preset.runtime)
+      ) {
+        previousChoices = {
+          framework: preset.framework,
+          language: preset.language,
+          runtime: preset.runtime,
+        };
       }
-    } catch { /* A malformed comment cannot override detection defaults. */ }
+    } catch {
+      /* A malformed comment cannot override detection defaults. */
+    }
   }
 
   return {
-    root, manifest, files, guards, framework,
-    language: has('typescript') || files['tsconfig.json']!.content !== null ? 'ts' : 'js',
+    root,
+    manifest,
+    files,
+    guards,
+    framework,
+    language:
+      has('typescript') || files['tsconfig.json']!.content !== null
+        ? 'ts'
+        : 'js',
     runtime: framework === 'none' ? 'node' : 'browser',
-    previousChoices, ambiguities, packageManager, managerSignals, managerConflict, unsupportedManager,
-    blockers, warnings, configs, inheritedConfigs, legacyEslint, installed,
+    previousChoices,
+    ambiguities,
+    packageManager,
+    managerSignals,
+    managerConflict,
+    unsupportedManager,
+    blockers,
+    warnings,
+    configs,
+    inheritedConfigs,
+    legacyEslint,
+    installed,
   };
 }

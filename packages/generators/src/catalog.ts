@@ -17,7 +17,11 @@ export const CATALOG = {
   prettierCompat: ['10.1.9', '>=10.1.9 <11'],
 } as const;
 
-export function requirement(name: string, key: keyof typeof CATALOG, tool: Tool): DependencyRequirement {
+export function requirement(
+  name: string,
+  key: keyof typeof CATALOG,
+  tool: Tool,
+): DependencyRequirement {
   const [version, supported] = CATALOG[key];
   return { name, version, supported, tool };
 }

@@ -1,1 +1,10 @@
-{"name":"@vlint/utils","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts","dependencies":{"@vlint/shared":"workspace:*"}}
+{
+  "name": "@vlint/utils",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vlint/shared": "workspace:*"
+  }
+}

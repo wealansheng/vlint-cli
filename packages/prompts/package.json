@@ -1,1 +1,11 @@
-{"name":"@vlint/prompts","version":"0.0.0","private":true,"type":"module","exports":"./src/index.ts","dependencies":{"@vlint/shared":"workspace:*","@vlint/generators":"workspace:*"}}
+{
+  "name": "@vlint/prompts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vlint/shared": "workspace:*",
+    "@vlint/generators": "workspace:*"
+  }
+}

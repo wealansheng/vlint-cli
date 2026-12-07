@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.cache/
+coverage/
+.vlint/
+.husky/_/
+pnpm-lock.yaml
+CHANGELOG.md

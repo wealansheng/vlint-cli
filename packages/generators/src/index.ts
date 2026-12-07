@@ -1,8 +1,13 @@
 import { minVersion, satisfies, subset, validRange } from 'semver';
 import { patchManifest } from '@vlint/utils';
 import type {
-  ChangePlan, Conflict, DependencyRequirement, FileChange, ManifestPatch, ProjectSnapshot,
-  ResolvedChoices, Tool,
+  ChangePlan,
+  Conflict,
+  DependencyRequirement,
+  FileChange,
+  ProjectSnapshot,
+  ResolvedChoices,
+  Tool,
 } from '@vlint/shared';
 import { requirement } from './catalog.js';
 import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
@@ -11,32 +16,75 @@ export { CATALOG } from './catalog.js';
 
 const SCRIPTS = {
   eslint: { lint: 'eslint .', 'lint:fix': 'eslint . --fix' },
-  prettier: { format: 'prettier . --write', 'format:check': 'prettier . --check' },
+  prettier: {
+    format: 'prettier . --write',
+    'format:check': 'prettier . --check',
+  },
 } as const;
 
-function declarations(snapshot: ProjectSnapshot, name: string): Array<{ section: string; value: string }> {
-  return (['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const)
-    .flatMap(section => snapshot.manifest[section]?.[name] === undefined ? [] : [{ section, value: snapshot.manifest[section]![name]! }]);
+function declarations(
+  snapshot: ProjectSnapshot,
+  name: string,
+): Array<{ section: string; value: string }> {
+  return (
+    [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ] as const
+  ).flatMap((section) =>
+    snapshot.manifest[section]?.[name] === undefined
+      ? []
+      : [{ section, value: snapshot.manifest[section]![name]! }],
+  );
 }
 
 function accepted(range: string, supported: string): boolean {
-  try { return !!validRange(range) && subset(range, supported) && !!minVersion(range); }
-  catch { return false; }
+  try {
+    return (
+      !!validRange(range) && subset(range, supported) && !!minVersion(range)
+    );
+  } catch {
+    return false;
+  }
 }
 
-function dependenciesFor(snapshot: ProjectSnapshot, choices: ResolvedChoices, prettier: boolean): DependencyRequirement[] {
+function dependenciesFor(
+  snapshot: ProjectSnapshot,
+  choices: ResolvedChoices,
+  prettier: boolean,
+): DependencyRequirement[] {
   const eslintDeclarations = declarations(snapshot, 'eslint');
   const declared = eslintDeclarations[0]?.value;
-  const existingMajor = declared && validRange(declared) ? minVersion(declared)?.major : undefined;
+  const existingMajor =
+    declared && validRange(declared) ? minVersion(declared)?.major : undefined;
   const eslint9 = existingMajor === 9 || choices.framework === 'react';
   return [
     requirement('eslint', eslint9 ? 'eslint9' : 'eslint10', 'eslint'),
     requirement('@eslint/js', eslint9 ? 'js9' : 'js10', 'eslint'),
     requirement('globals', 'globals', 'eslint'),
-    ...(choices.language === 'ts' ? [requirement('typescript', 'typescript', 'eslint'), requirement('typescript-eslint', 'typescriptEslint', 'eslint')] : []),
-    ...(choices.framework === 'vue' ? [requirement('eslint-plugin-vue', 'vue', 'eslint'), requirement('vue-eslint-parser', 'vueParser', 'eslint')] : []),
-    ...(choices.framework === 'react' ? [requirement('eslint-plugin-react', 'react', 'eslint'), requirement('eslint-plugin-react-hooks', 'hooks', 'eslint')] : []),
-    ...(prettier ? [requirement('eslint-config-prettier', 'prettierCompat', 'eslint')] : []),
+    ...(choices.language === 'ts'
+      ? [
+          requirement('typescript', 'typescript', 'eslint'),
+          requirement('typescript-eslint', 'typescriptEslint', 'eslint'),
+        ]
+      : []),
+    ...(choices.framework === 'vue'
+      ? [
+          requirement('eslint-plugin-vue', 'vue', 'eslint'),
+          requirement('vue-eslint-parser', 'vueParser', 'eslint'),
+        ]
+      : []),
+    ...(choices.framework === 'react'
+      ? [
+          requirement('eslint-plugin-react', 'react', 'eslint'),
+          requirement('eslint-plugin-react-hooks', 'hooks', 'eslint'),
+        ]
+      : []),
+    ...(prettier
+      ? [requirement('eslint-config-prettier', 'prettierCompat', 'eslint')]
+      : []),
   ];
 }
 
@@ -46,76 +94,157 @@ interface ToolProposal {
   conflict: Conflict | null;
 }
 
-function propose(snapshot: ProjectSnapshot, choices: ResolvedChoices, tool: Tool, prettier: boolean): ToolProposal {
-  const files: Record<string, string> = tool === 'eslint' ? { 'eslint.config.mjs': eslintConfig(choices, prettier, snapshot.manifest.type === 'module') } : { '.prettierrc.json': PRETTIER_CONFIG, '.prettierignore': PRETTIER_IGNORE };
-  const dependencies = tool === 'eslint' ? dependenciesFor(snapshot, choices, prettier) : [requirement('prettier', 'prettier', 'prettier')];
+function propose(
+  snapshot: ProjectSnapshot,
+  choices: ResolvedChoices,
+  tool: Tool,
+  prettier: boolean,
+): ToolProposal {
+  const files: Record<string, string> =
+    tool === 'eslint'
+      ? {
+          'eslint.config.mjs': eslintConfig(
+            choices,
+            prettier,
+            snapshot.manifest.type === 'module',
+          ),
+        }
+      : {
+          '.prettierrc.json': PRETTIER_CONFIG,
+          '.prettierignore': PRETTIER_IGNORE,
+        };
+  const dependencies =
+    tool === 'eslint'
+      ? dependenciesFor(snapshot, choices, prettier)
+      : [requirement('prettier', 'prettier', 'prettier')];
   const reasons: string[] = [];
   let replaceable = true;
   if (snapshot.inheritedConfigs[tool].length) {
-    reasons.push(`Inherited ${tool} configuration: ${snapshot.inheritedConfigs[tool].join(', ')}`);
+    reasons.push(
+      `Inherited ${tool} configuration: ${snapshot.inheritedConfigs[tool].join(', ')}`,
+    );
     replaceable = false;
   }
   if (tool === 'eslint' && snapshot.legacyEslint.length) {
-    reasons.push(`Legacy ESLint configuration is preserved; migration is not supported: ${snapshot.legacyEslint.join(', ')}`);
+    reasons.push(
+      `Legacy ESLint configuration is preserved; migration is not supported: ${snapshot.legacyEslint.join(', ')}`,
+    );
     replaceable = false;
   }
   if (snapshot.configs[tool].length > 1) {
-    reasons.push(`Multiple ${tool} configuration sources: ${snapshot.configs[tool].join(', ')}`);
+    reasons.push(
+      `Multiple ${tool} configuration sources: ${snapshot.configs[tool].join(', ')}`,
+    );
     replaceable = false;
   }
   for (const path of snapshot.configs[tool]) {
-    if (!(path in files) || snapshot.files[path]?.content !== files[path as keyof typeof files]) reasons.push(`Existing configuration differs: ${path}`);
+    if (
+      !(path in files) ||
+      snapshot.files[path]?.content !== files[path as keyof typeof files]
+    )
+      reasons.push(`Existing configuration differs: ${path}`);
   }
   for (const [path, content] of Object.entries(files)) {
     const existing = snapshot.files[path]?.content;
-    if (existing !== null && existing !== undefined && existing !== content && !reasons.includes(`Existing configuration differs: ${path}`)) reasons.push(`Existing configuration differs: ${path}`);
+    if (
+      existing !== null &&
+      existing !== undefined &&
+      existing !== content &&
+      !reasons.includes(`Existing configuration differs: ${path}`)
+    )
+      reasons.push(`Existing configuration differs: ${path}`);
   }
   for (const [name, value] of Object.entries(SCRIPTS[tool])) {
     const existing = snapshot.manifest.scripts?.[name];
-    if (existing !== undefined && existing !== value) reasons.push(`Existing script differs: ${name}`);
+    if (existing !== undefined && existing !== value)
+      reasons.push(`Existing script differs: ${name}`);
   }
   if (tool === 'eslint' && choices.framework === 'vue') {
     const vueDeclarations = declarations(snapshot, 'vue');
-    if (vueDeclarations.some(item => !accepted(item.value, '>=3.0.0 <4'))) {
+    if (vueDeclarations.some((item) => !accepted(item.value, '>=3.0.0 <4'))) {
       reasons.push('The Vue preset supports Vue 3 only.');
       replaceable = false;
     }
   }
   if (tool === 'eslint' && snapshot.manifest.engines?.node) {
-    const major = dependencies.find(item => item.name === 'eslint')!.version.startsWith('9.') ? 9 : 10;
-    const supportedNode = major === 9 ? '^18.18.0 || ^20.9.0 || >=21.1.0' : '^20.19.0 || ^22.13.0 || >=24';
+    const major = dependencies
+      .find((item) => item.name === 'eslint')!
+      .version.startsWith('9.')
+      ? 9
+      : 10;
+    const supportedNode =
+      major === 9
+        ? '^18.18.0 || ^20.9.0 || >=21.1.0'
+        : '^20.19.0 || ^22.13.0 || >=24';
     if (!accepted(snapshot.manifest.engines.node, supportedNode)) {
-      reasons.push(`Project engines.node (${snapshot.manifest.engines.node}) includes runtimes unsupported by ESLint ${major}: ${supportedNode}`);
+      reasons.push(
+        `Project engines.node (${snapshot.manifest.engines.node}) includes runtimes unsupported by ESLint ${major}: ${supportedNode}`,
+      );
       replaceable = false;
     }
   }
   for (const dependency of dependencies) {
     const existing = declarations(snapshot, dependency.name);
-    if (existing.some(item => !accepted(item.value, dependency.supported))) {
-      reasons.push(`Incompatible dependency ${dependency.name}: ${existing.map(item => `${item.section}=${item.value}`).join(', ')}; supported ${dependency.supported}`);
+    if (existing.some((item) => !accepted(item.value, dependency.supported))) {
+      reasons.push(
+        `Incompatible dependency ${dependency.name}: ${existing.map((item) => `${item.section}=${item.value}`).join(', ')}; supported ${dependency.supported}`,
+      );
       replaceable = false;
     }
-    if (existing.some(item => item.section === 'optionalDependencies') || existing.length > 1) {
-      reasons.push(`Ambiguous or optional-only dependency declaration: ${dependency.name}`);
+    if (
+      existing.some((item) => item.section === 'optionalDependencies') ||
+      existing.length > 1
+    ) {
+      reasons.push(
+        `Ambiguous or optional-only dependency declaration: ${dependency.name}`,
+      );
       replaceable = false;
     }
   }
-  return { files, dependencies, conflict: reasons.length ? { tool, reasons, replaceable } : null };
+  return {
+    files,
+    dependencies,
+    conflict: reasons.length ? { tool, reasons, replaceable } : null,
+  };
 }
 
 /** Pure: never reads files, evaluates configuration, or installs packages. */
-export function generatePlan(snapshot: ProjectSnapshot, choices: ResolvedChoices): ChangePlan {
+export function generatePlan(
+  snapshot: ProjectSnapshot,
+  choices: ResolvedChoices,
+): ChangePlan {
   // Resolve Prettier first so skipped Prettier cannot leave an ESLint integration behind.
   const selected = new Set(choices.tools);
-  const prettierProposal = selected.has('prettier') ? propose(snapshot, choices, 'prettier', false) : null;
-  const active = (proposal: ToolProposal | null, tool: Tool) => !!proposal && (!proposal.conflict || proposal.conflict.replaceable && choices.conflicts[tool] === 'replace');
+  const prettierProposal = selected.has('prettier')
+    ? propose(snapshot, choices, 'prettier', false)
+    : null;
+  const active = (proposal: ToolProposal | null, tool: Tool) =>
+    !!proposal &&
+    (!proposal.conflict ||
+      (proposal.conflict.replaceable && choices.conflicts[tool] === 'replace'));
   const prettierActive = active(prettierProposal, 'prettier');
-  const eslintProposal = selected.has('eslint') ? propose(snapshot, choices, 'eslint', prettierActive) : null;
+  const eslintProposal = selected.has('eslint')
+    ? propose(snapshot, choices, 'eslint', prettierActive)
+    : null;
   const proposals = { eslint: eslintProposal, prettier: prettierProposal };
   const plan: ChangePlan = {
-    root: snapshot.root, guards: snapshot.guards, files: [], manifestPatches: [], dependencies: [],
-    conflicts: [], skipped: [], activeTools: [], warnings: [...snapshot.warnings],
-    install: { cwd: snapshot.root, manager: choices.packageManager, command: choices.packageManager, args: ['install'], required: false, requirements: [] },
+    root: snapshot.root,
+    guards: snapshot.guards,
+    files: [],
+    manifestPatches: [],
+    dependencies: [],
+    conflicts: [],
+    skipped: [],
+    activeTools: [],
+    warnings: [...snapshot.warnings],
+    install: {
+      cwd: snapshot.root,
+      manager: choices.packageManager,
+      command: choices.packageManager,
+      args: ['install'],
+      required: false,
+      requirements: [],
+    },
   };
   for (const tool of ['prettier', 'eslint'] as const) {
     const proposal = proposals[tool];
@@ -128,39 +257,67 @@ export function generatePlan(snapshot: ProjectSnapshot, choices: ResolvedChoices
     plan.activeTools.push(tool);
     const append = (path: string, after: string | null) => {
       const before = snapshot.files[path]?.content ?? null;
-      if (before !== after) plan.files.push({ path, before, after, expectedHash: snapshot.files[path]?.hash ?? null, tools: [tool] });
+      if (before !== after)
+        plan.files.push({
+          path,
+          before,
+          after,
+          expectedHash: snapshot.files[path]?.hash ?? null,
+          tools: [tool],
+        });
     };
     for (const path of snapshot.configs[tool]) {
-      if (path === 'package.json#prettier') plan.manifestPatches.push({ path: ['prettier'], value: undefined, tool });
+      if (path === 'package.json#prettier')
+        plan.manifestPatches.push({
+          path: ['prettier'],
+          value: undefined,
+          tool,
+        });
       else if (!(path in proposal.files)) append(path, null);
     }
-    for (const [path, content] of Object.entries(proposal.files)) append(path, content);
+    for (const [path, content] of Object.entries(proposal.files))
+      append(path, content);
     for (const [name, value] of Object.entries(SCRIPTS[tool])) {
-      if (snapshot.manifest.scripts?.[name] !== value) plan.manifestPatches.push({ path: ['scripts', name], value, tool });
+      if (snapshot.manifest.scripts?.[name] !== value)
+        plan.manifestPatches.push({ path: ['scripts', name], value, tool });
     }
     for (const dependency of proposal.dependencies) {
       plan.dependencies.push(dependency);
       const existing = declarations(snapshot, dependency.name);
       if (!existing.length) {
-        plan.manifestPatches.push({ path: ['devDependencies', dependency.name], value: dependency.version, tool });
+        plan.manifestPatches.push({
+          path: ['devDependencies', dependency.name],
+          value: dependency.version,
+          tool,
+        });
         // Even a resolvable ancestor dependency needs a local declaration and lock update.
         plan.install.required = true;
       }
       const installed = snapshot.installed[dependency.name];
-      if (!installed || !satisfies(installed, dependency.supported) || existing.some(item => !satisfies(installed, item.value))) plan.install.required = true;
+      if (
+        !installed ||
+        !satisfies(installed, dependency.supported) ||
+        existing.some((item) => !satisfies(installed, item.value))
+      )
+        plan.install.required = true;
     }
   }
   const packageFile = snapshot.files['package.json']!;
   const after = patchManifest(packageFile.content!, plan.manifestPatches);
   if (after !== packageFile.content) {
     const manifestChange: FileChange = {
-      path: 'package.json', before: packageFile.content, after,
-      expectedHash: packageFile.hash, tools: [...new Set(plan.manifestPatches.map(patch => patch.tool))],
+      path: 'package.json',
+      before: packageFile.content,
+      after,
+      expectedHash: packageFile.hash,
+      tools: [...new Set(plan.manifestPatches.map((patch) => patch.tool))],
     };
     plan.files.push(manifestChange);
   }
-  plan.install.requirements = plan.dependencies.map(dependency => ({
-    ...dependency, declared: declarations(snapshot, dependency.name)[0]?.value ?? dependency.version,
+  plan.install.requirements = plan.dependencies.map((dependency) => ({
+    ...dependency,
+    declared:
+      declarations(snapshot, dependency.name)[0]?.value ?? dependency.version,
   }));
   return plan;
 }

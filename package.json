@@ -8,8 +8,21 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wealansheng/vlint-cli.git"
+  },
+  "homepage": "https://github.com/wealansheng/vlint-cli#readme",
+  "bugs": {
+    "url": "https://github.com/wealansheng/vlint-cli/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "engines": {
     "node": "^22.13.0 || >=24.0.0"
   },
@@ -19,7 +32,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "node scripts/smoke.mjs",
-    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "prepare": "husky",
+    "changeset": "changeset",
+    "version-packages": "changeset version && pnpm install --lockfile-only",
+    "release:check": "pnpm check && pnpm test:smoke",
+    "release": "pnpm release:check && changeset publish",
     "prepack": "node scripts/build.mjs"
   },
   "keywords": [

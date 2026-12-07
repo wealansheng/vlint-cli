@@ -27,7 +27,8 @@
     "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "turbo run build:cli",
+    "build:cli": "node scripts/build.mjs",
     "dev": "tsx packages/core/src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -36,13 +37,13 @@
     "lint:fix": "eslint . --fix --max-warnings=0",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "check": "turbo run lint format:check typecheck test build:cli",
     "prepare": "husky",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only",
     "release:check": "pnpm check && pnpm test:smoke",
     "release": "pnpm release:check && changeset publish",
-    "prepack": "node scripts/build.mjs"
+    "prepack": "node node_modules/turbo/bin/turbo run build:cli"
   },
   "keywords": [
     "eslint",
@@ -83,6 +84,7 @@
     "lint-staged": "^16.4.0",
     "prettier": "3.10.2",
     "tsx": "^4.20.0",
+    "turbo": "^2.11.14",
     "typescript": "^5.9.0",
     "typescript-eslint": "8.74.0",
     "vitest": "^3.2.0"

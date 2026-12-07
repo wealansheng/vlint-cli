@@ -45,7 +45,11 @@ async function contents(directory, prefix = '') {
 }
 
 try {
-  await execute(process.execPath, ['scripts/build.mjs'], repository);
+  await execute(
+    process.execPath,
+    ['node_modules/turbo/bin/turbo', 'run', 'build:cli'],
+    repository,
+  );
   await writeFile(
     join(temporary, 'package.json'),
     json({ name: 'smoke-host', version: '1.0.0', private: true }),

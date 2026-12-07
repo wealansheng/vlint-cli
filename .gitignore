@@ -4,3 +4,4 @@ dist/
 coverage/
 *.tgz
 .vlint/
+.turbo/

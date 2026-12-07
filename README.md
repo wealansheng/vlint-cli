@@ -74,6 +74,10 @@ package.json 仅修改明确批准的字段，保留未知字段、已有依赖�
 
 采用 TypeScript + ESM 和私有 workspace 分层，最终只发布根包。`core` 负责 Commander 入口和流程；`detect → prompts → generators → writers → install` 按职责分离；`shared` 定义契约，`utils` 提供底层能力。生成器是确定性的纯函数，不访问文件系统、终端、网络或进程。
 
+构建由 Turborepo 调度和缓存，esbuild 将各层源码打包为 `dist/cli.js`。`pnpm build` 执行 Turbo 的根任务 `build:cli`；缓存包含所有内部层源码、构建脚本、版本清单和锁文件，命中时可恢复 `dist/`。内部层作为源码包参与构建，不独立发布。
+
+`pnpm check` 通过 Turbo 并行运行 lint、格式检查、类型检查、测试和构建；测试始终执行，不复用缓存。`.turbo/` 是本地缓存和日志，不提交、不发布；CI 按操作系统、Node 版本和锁文件隔离并复用该缓存。需要强制重新构建时运行 `pnpm build --force`，直接调试 esbuild 时可运行 `pnpm build:cli`。npm 打包的 prepack 和发布冒烟检查也使用相同 Turbo 构建任务。
+
 ```sh
 pnpm typecheck
 pnpm lint

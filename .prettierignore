@@ -3,6 +3,7 @@ dist/
 .cache/
 coverage/
 .vlint/
+.turbo/
 .husky/_/
 pnpm-lock.yaml
 CHANGELOG.md

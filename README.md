@@ -1,0 +1,86 @@
+# vlint-cli
+
+将 ESLint 和 Prettier 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖。日常检查由生成的 npm scripts 完成。
+
+## 使用
+
+要求 CLI 的 Node.js 环境为 `^22.13.0 || >=24.0.0`。安装发布包后执行：
+
+```sh
+vlint --cwd ./my-project
+vlint --cwd ./my-project --yes --dry-run
+vlint --cwd ./my-project --yes --no-install
+```
+
+本仓库可直接运行构建产物：
+
+```sh
+pnpm install
+pnpm build
+node dist/cli.js --cwd ../my-project --yes --dry-run
+```
+
+| 参数 | 行为 |
+| --- | --- |
+| `--cwd <path>` | 指定包含 package.json 的目标目录，默认当前目录，不向上选择项目 |
+| `--dry-run` | 预览文件差异、依赖和安装命令，不写入、不备份、不安装 |
+| `-y, --yes` | 使用安全默认值；保留冲突内容并跳过关联工具 |
+| `--no-install` | 写入配置和依赖声明，输出后续安装命令 |
+| `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义 |
+
+无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
+
+## 首版支持范围
+
+- 独立的 JS/TS、Vue 3、React 项目，支持 ESM 和 CommonJS。
+- npm、pnpm。依据 packageManager、devEngines.packageManager 与锁文件识别；信号矛盾时要求明确选择，无信号时默认 npm。
+- ESLint Flat Config 和 Prettier 3。新通用/Vue 项目使用 ESLint 10，React 使用 ESLint 9.39.1；已有兼容的 ESLint 9 声明会保留。
+- TypeScript 使用不依赖类型信息的推荐规则，不创建 tsconfig。当前内置 typescript-eslint 兼容范围为 TypeScript `>=4.8.4 <6.1.0`。
+- 内置版本表固定生成版本，运行时不查询 latest；已有兼容依赖保留原范围及所属分区。
+
+React 插件当前不接受 ESLint 10，因此已有 ESLint 10 的 React 项目会跳过 ESLint 注入，不自动降级。项目声明的 engines.node 必须兼容所选 ESLint 的 Node 要求。
+
+首版拒绝 workspace 根及其子项目、Yarn/Bun、Next/Nuxt 专用项目；不迁移 eslintrc，不安装提交钩子，不运行 lint 或格式化业务代码。
+
+生成的 scripts：
+
+```json
+{
+  "lint": "eslint .",
+  "lint:fix": "eslint . --fix",
+  "format": "prettier . --write",
+  "format:check": "prettier . --check"
+}
+```
+
+## 冲突与恢复
+
+配置和 scripts 相同则复用；不同时，交互中可保留，或选择备份后替换。冲突以 ESLint/Prettier 为单位处理，跳过工具时同时跳过其配置、依赖和 scripts。旧配置、多配置源、祖先配置或不兼容依赖只保留，不自动合并或升级。
+
+package.json 仅修改明确批准的字段，保留未知字段、已有依赖分区、缩进和换行。写入前重新校验检测时的文件摘要，发现并发修改或符号链接异常即停止。
+
+原文件保存在 `.vlint/backups/<run-id>/`，包括替换前的 package.json。写入阶段失败时恢复已提交的文件；若恢复过程中发现外部修改，保留其内容并报告手动恢复位置。事务使用 `.vlint/transaction.lock` 防止并发写入；进程被强制终止后，应先检查配置与备份，再处理遗留锁文件。
+
+依赖安装在配置提交后进行，并校验所需依赖实际安装的版本。安装失败时保留配置、返回失败码并输出重试命令；不会尝试恢复 node_modules。再次执行会识别缺失依赖并重试安装。配置与依赖均已满足时，重复执行不新增备份、不改写文件、不重复安装。生成的 ESLint 文件通过纯数据注释记录框架、语言和运行环境选择，供再次执行时预填；该注释不授予覆盖权限，用户编辑仍会触发冲突处理。
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 完成、无需变更，或成功生成待安装配置 |
+| `1` | 写入或安装失败 |
+| `2` | 不支持的项目条件、参数条件或部分工具因冲突跳过 |
+| `130` | 用户取消交互 |
+
+## 开发
+
+采用 TypeScript + ESM 和私有 workspace 分层，最终只发布根包。`core` 负责 Commander 入口和流程；`detect → prompts → generators → writers → install` 按职责分离；`shared` 定义契约，`utils` 提供底层能力。生成器是确定性的纯函数，不访问文件系统、终端、网络或进程。
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:smoke
+```
+
+`test:smoke` 会联网安装打包产物，在临时独立项目中验证真实配置加载、源码检查、格式检查、dry-run 零写入和重复执行，并覆盖 npm/pnpm；失败时保留 fixture 目录供检查。CI 配置覆盖 Windows/Linux 与 Node 22/24。
+
+修改兼容表时同步运行配置冒烟矩阵；发布前通过全部检查，再执行 `pnpm pack` 检查产物。当前仓库实现不会自动发布到 npm。

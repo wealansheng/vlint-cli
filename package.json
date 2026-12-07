@@ -1,12 +1,33 @@
 {
   "name": "vlint-cli",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "description": "Safely introduce ESLint and Prettier into an existing project",
+  "bin": {
+    "vlint": "dist/cli.js"
   },
-  "keywords": [],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "tsx packages/core/src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:smoke": "node scripts/smoke.mjs",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "prepack": "node scripts/build.mjs"
+  },
+  "keywords": [
+    "eslint",
+    "prettier",
+    "scaffolding",
+    "cli"
+  ],
   "author": "",
   "license": "ISC",
   "devEngines": {
@@ -17,5 +38,31 @@
     }
   },
   "packageManager": "pnpm@12.26.0",
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@clack/prompts": "^1.0.0",
+    "commander": "^14.0.0",
+    "diff": "^8.0.0",
+    "execa": "^9.6.0",
+    "jsonc-parser": "^3.3.1",
+    "semver": "^7.7.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.1.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "^22.0.0",
+    "@types/semver": "^7.7.0",
+    "esbuild": "^0.25.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "^16.4.0",
+    "prettier": "3.10.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "8.74.0",
+    "vitest": "^3.2.0"
+  }
 }

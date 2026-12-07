@@ -1,0 +1,7 @@
+{
+  "name": "@vlint/core", "version": "0.0.0", "private": true, "type": "module", "exports": "./src/index.ts",
+  "dependencies": {
+    "@vlint/detect": "workspace:*", "@vlint/prompts": "workspace:*", "@vlint/generators": "workspace:*",
+    "@vlint/writers": "workspace:*", "@vlint/install": "workspace:*", "@vlint/shared": "workspace:*"
+  }
+}

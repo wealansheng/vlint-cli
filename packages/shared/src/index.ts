@@ -1,0 +1,135 @@
+export type Tool = 'eslint' | 'prettier';
+export type PackageManager = 'npm' | 'pnpm';
+export type Framework = 'none' | 'vue' | 'react';
+export type Language = 'js' | 'ts';
+export type Runtime = 'node' | 'browser' | 'both';
+export type ConflictDecision = 'keep' | 'replace';
+
+export interface FileSnapshot {
+  path: string;
+  content: string | null;
+  hash: string | null;
+  mode?: number;
+}
+
+export interface PackageJson {
+  [key: string]: unknown;
+  scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  packageManager?: string;
+  engines?: { node?: string; [key: string]: unknown };
+}
+
+export interface ProjectSnapshot {
+  root: string;
+  manifest: PackageJson;
+  files: Record<string, FileSnapshot>;
+  /** Guard files include configuration candidates that are currently absent. */
+  guards: FileSnapshot[];
+  framework: Framework;
+  language: Language;
+  runtime: Runtime;
+  previousChoices?: Pick<ResolvedChoices, 'framework' | 'language' | 'runtime'>;
+  ambiguities: string[];
+  packageManager: PackageManager | null;
+  managerSignals: string[];
+  managerConflict: boolean;
+  unsupportedManager: string | null;
+  blockers: string[];
+  warnings: string[];
+  configs: Record<Tool, string[]>;
+  inheritedConfigs: Record<Tool, string[]>;
+  legacyEslint: string[];
+  installed: Record<string, string>;
+}
+
+export interface CliOptions {
+  cwd: string;
+  dryRun: boolean;
+  yes: boolean;
+  install: boolean;
+  packageManager?: PackageManager;
+}
+
+export interface ResolvedChoices {
+  tools: Tool[];
+  framework: Framework;
+  language: Language;
+  runtime: Runtime;
+  packageManager: PackageManager;
+  conflicts: Partial<Record<Tool, ConflictDecision>>;
+}
+
+export interface Conflict {
+  tool: Tool;
+  reasons: string[];
+  replaceable: boolean;
+}
+
+export interface FileChange {
+  path: string;
+  before: string | null;
+  after: string | null;
+  expectedHash: string | null;
+  tools: Tool[];
+}
+
+export interface ManifestPatch {
+  path: string[];
+  value: unknown;
+  tool: Tool;
+}
+
+export interface DependencyRequirement {
+  name: string;
+  version: string;
+  supported: string;
+  tool: Tool;
+  declared?: string;
+}
+
+export interface InstallRequest {
+  cwd: string;
+  manager: PackageManager;
+  command: PackageManager;
+  args: ['install'];
+  required: boolean;
+  requirements: DependencyRequirement[];
+}
+
+export interface ChangePlan {
+  root: string;
+  guards: FileSnapshot[];
+  files: FileChange[];
+  manifestPatches: ManifestPatch[];
+  dependencies: DependencyRequirement[];
+  conflicts: Conflict[];
+  skipped: Array<{ tool: Tool; reasons: string[] }>;
+  activeTools: Tool[];
+  install: InstallRequest;
+  warnings: string[];
+}
+
+export interface WriteResult {
+  changed: string[];
+  backupDirectory: string | null;
+}
+
+export interface InstallResult {
+  status: 'installed' | 'skipped' | 'failed';
+  error?: string;
+}
+
+export class VlintError extends Error {
+  constructor(message: string, public readonly exitCode = 1) {
+    super(message);
+    this.name = 'VlintError';
+  }
+}
+
+export class CancelledError extends VlintError {
+  constructor() { super('Operation cancelled. No configuration was written.', 130); }
+}

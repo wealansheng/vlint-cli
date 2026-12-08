@@ -110,6 +110,10 @@ export async function resolveChoices(
       'prettier',
       ...(options.lintStaged || options.husky ? ['lint-staged' as const] : []),
       ...(options.husky ? ['husky' as const] : []),
+      ...(options.stylelint ? ['stylelint' as const] : []),
+      ...(options.postcss ? ['postcss' as const] : []),
+      ...(options.sass ? ['sass' as const] : []),
+      ...(options.less ? ['less' as const] : []),
     ],
     uiFrameworks: [
       ...(options.elementPlus ? ['element-plus' as const] : []),
@@ -146,6 +150,10 @@ export async function resolveChoices(
           [
             { value: 'eslint', label: 'ESLint' },
             { value: 'prettier', label: 'Prettier' },
+            { value: 'stylelint', label: t('prompt.stylelint') },
+            { value: 'postcss', label: t('prompt.postcss') },
+            { value: 'sass', label: t('prompt.sass') },
+            { value: 'less', label: t('prompt.less') },
             { value: 'lint-staged', label: t('prompt.lintStaged') },
             {
               value: 'husky',
@@ -213,6 +221,10 @@ export async function resolveChoices(
   for (const tool of [
     'element-plus',
     'tailwind',
+    'postcss',
+    'sass',
+    'less',
+    'stylelint',
     'prettier',
     'eslint',
     'lint-staged',

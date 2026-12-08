@@ -16,6 +16,7 @@ import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
 import { accepted, declarations } from './compatibility.js';
 import { addIntegrations } from './integrations.js';
 import { addUiIntegrations } from './ui.js';
+import { addStyleBuildIntegrations, addStylelint } from './styles.js';
 
 export { CATALOG } from './catalog.js';
 
@@ -271,7 +272,9 @@ export function generatePlan(
       requirements: [],
     },
   };
+  addStyleBuildIntegrations(plan, snapshot, choices);
   addUiIntegrations(plan, snapshot, choices);
+  addStylelint(plan, snapshot, choices);
   // UI groups are resolved first; only active or recognized Element Plus supplies globals.
   const elementPlus =
     plan.activeTools.includes('element-plus') ||

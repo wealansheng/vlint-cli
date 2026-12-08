@@ -1,6 +1,31 @@
 import type { MessageCatalog } from './index.js';
 
 export const zh = {
+  'cli.stylelint': '为项目样式接入 Stylelint 检查',
+  'cli.postcss': '为 Vite 接入 PostCSS 和 Autoprefixer',
+  'cli.sass': '为 Vite 安装兼容的 Sass 编译器',
+  'cli.less': '为 Vite 安装兼容的 Less 编译器',
+  'prompt.stylelint': 'Stylelint（样式质量检查）',
+  'prompt.postcss': 'PostCSS + Autoprefixer（Vite）',
+  'prompt.sass': 'Sass（Vite 样式预处理器）',
+  'prompt.less': 'Less（Vite 样式预处理器）',
+  'style.scan': '样式检查超过支持的文件数量或文件大小，原文件已保留。',
+  'style.read': '无法检查样式路径 {path}：{error}',
+  'style.syntax': '暂不支持 Vue 样式语言：{syntax}。已有样式配置已保留。',
+  'style.profile':
+    'Stylelint 要求明确且兼容的主版本（16、17 或 18）及 Node 环境，已有声明已保留。',
+  'style.dependency':
+    '样式依赖 {name} 不兼容或声明存在歧义，支持范围为 {supported}，已有声明已保留。',
+  'style.node': '{tool} 需要 Node.js {supported}，当前版本为 {node}。',
+  'style.peer': '{name} 需要兼容的 {peer} peer 依赖（{supported}）。',
+  'style.requiresVite':
+    'PostCSS、Sass 和 Less 构建接入需要声明兼容 ^5.2、^6、^7 或 ^8 的 Vite 依赖。',
+  'style.inherited':
+    '已保留多个或继承的 Stylelint 配置来源，暂不支持自动替换。',
+  'style.postcssShape':
+    'PostCSS 要求唯一本地静态对象配置，以及静态插件对象或插件调用数组；动态、内联、继承或有歧义的配置已保留。',
+  'style.viteCss':
+    '无法安全确认外部 PostCSS 接入：Vite 使用了内联 PostCSS、Lightning CSS 或动态 CSS 配置，原设置已保留。',
   'cli.elementPlus': '配置 Element Plus 按需自动导入（Vue 3 + Vite）',
   'cli.tailwind': '通过 Vite 接入 Tailwind CSS 4（关闭 Preflight）',
   'prompt.uiTools': '选择要配置的 UI 框架（可留空）',
@@ -164,7 +189,7 @@ export const zh = {
   'integration.inherited': '已保留继承的 lint-staged 配置：{paths}',
   'integration.multipleConfigs': '已保留多个 lint-staged 配置来源。',
   'integration.requiresTool':
-    'lint-staged 需要已成功配置或已有兼容的 ESLint/Prettier 工具。',
+    'lint-staged 需要已成功配置或已有兼容的 ESLint、Prettier 或 Stylelint 工具。',
   'integration.nodeVersion':
     'lint-staged 16 需要 Node.js >=20.17.0，已有依赖已保留。',
   'integration.legacyHusky': '已保留旧版 Husky 配置，暂不支持自动迁移。',

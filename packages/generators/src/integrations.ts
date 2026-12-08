@@ -8,6 +8,7 @@ import type {
   ResolvedChoices,
 } from '@vlint/shared';
 import { accepted, declarations } from './compatibility.js';
+import { existingStylelint } from './styles.js';
 import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import {
   HUSKY_COMMAND,
@@ -165,6 +166,19 @@ export function addIntegrations(
       declarations(snapshot, 'prettier').some((item) =>
         accepted(item.value, '>=3 <4'),
       ));
+  const stylelint =
+    plan.activeTools.includes('stylelint') || existingStylelint(snapshot);
+  const dialects = new Set(snapshot.styles?.dialects ?? ['css']);
+  if (
+    choices.tools.includes('sass') ||
+    declarations(snapshot, 'sass').length ||
+    declarations(snapshot, 'sass-embedded').length
+  ) {
+    dialects.add('scss');
+    dialects.add('sass');
+  }
+  if (choices.tools.includes('less') || declarations(snapshot, 'less').length)
+    dialects.add('less');
   const stagedDeclaration = declarations(snapshot, 'lint-staged')[0]?.value;
   const stagedMajor =
     stagedDeclaration && validRange(stagedDeclaration)
@@ -174,13 +188,16 @@ export function addIntegrations(
     stagedMajor === 15 ||
     (!stagedDeclaration && !satisfies(snapshot.nodeVersion, '>=20.17.0'));
   const stagedReasons: string[] = [];
-  if (!eslint && !prettier) stagedReasons.push(t('integration.requiresTool'));
+  if (!eslint && !prettier && !stylelint)
+    stagedReasons.push(t('integration.requiresTool'));
   if (!use15 && !satisfies(snapshot.nodeVersion, '>=20.17.0'))
     stagedReasons.push(t('integration.nodeVersion'));
   const staged = applyIntegration(plan, snapshot, choices, {
     tool: 'lint-staged',
     files: {
-      'lint-staged.config.mjs': stagedConfig(eslint, prettier),
+      'lint-staged.config.mjs': stagedConfig(eslint, prettier, stylelint, [
+        ...dialects,
+      ]),
       'scripts/vlint-staged.mjs': STAGED_RUNNER,
     },
     scripts: { 'lint:staged': STAGED_COMMAND },

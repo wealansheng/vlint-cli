@@ -1,5 +1,11 @@
 # vlint-cli
 
+## 1.3.0
+
+### Minor Changes
+
+- Add Stylelint with Node-compatible presets, PostCSS/Autoprefixer and Sass/Less support for Vite, including safe configuration merges, Tailwind compatibility and sequential staged-file style checks.
+
 ## 1.2.0
 
 ### Minor Changes

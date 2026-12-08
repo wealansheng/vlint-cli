@@ -3,10 +3,11 @@ import { createTranslator } from '@vlint/i18n';
 import type { Locale } from '@vlint/i18n';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseAllDocuments } from 'yaml';
-import { hash, inspectInstalledVersions } from '@vlint/utils';
+import { hash, inspectInstalledMetadata, STYLE_PACKAGES } from '@vlint/utils';
 import { VlintError } from '@vlint/shared';
 import { inspectGit } from './git.js';
 import { detectUi, UI_PACKAGES } from './ui.js';
+import { detectStyles } from './styles.js';
 import type {
   FileSnapshot,
   PackageJson,
@@ -202,6 +203,10 @@ export async function detectProject(
   const blockers: string[] = [];
   const warnings: string[] = [];
   const inheritedConfigs: Record<Tool, string[]> = {
+    stylelint: [],
+    postcss: [],
+    sass: [],
+    less: [],
     eslint: [],
     prettier: [],
     'lint-staged': [],
@@ -310,6 +315,10 @@ export async function detectProject(
       ? null
       : ((managerSignals[0] as 'npm' | 'pnpm' | undefined) ?? 'npm');
   const configs: Record<Tool, string[]> = {
+    stylelint: [],
+    postcss: [],
+    sass: [],
+    less: [],
     eslint: ESLINT_CONFIGS.filter((name) => files[name]!.content !== null),
     prettier: PRETTIER_CONFIGS.filter((name) => files[name]!.content !== null),
     'lint-staged': STAGED_CONFIGS.filter(
@@ -359,7 +368,7 @@ export async function detectProject(
       }
     }
   }
-  const installed = await inspectInstalledVersions(
+  const installedMetadata = await inspectInstalledMetadata(
     root,
     [
       'eslint',
@@ -376,8 +385,15 @@ export async function detectProject(
       'lint-staged',
       'husky',
       ...UI_PACKAGES,
+      ...STYLE_PACKAGES,
     ],
     io,
+  );
+  const installed = Object.fromEntries(
+    Object.entries(installedMetadata).map(([name, metadata]) => [
+      name,
+      metadata.version,
+    ]),
   );
   let previousChoices: ProjectSnapshot['previousChoices'];
   const presetLine = files['eslint.config.mjs']?.content
@@ -403,8 +419,22 @@ export async function detectProject(
     }
   }
 
+  const ui = await detectUi(root, manifest, files, guards, io, locale);
+  const styles = await detectStyles(
+    root,
+    manifest,
+    files,
+    guards,
+    configs,
+    inheritedConfigs,
+    io,
+    locale,
+    ui,
+  );
   return {
-    ui: await detectUi(root, manifest, files, guards, io, locale),
+    ui,
+    styles,
+    installedMetadata,
     root,
     nodeVersion: process.versions.node,
     manifest,

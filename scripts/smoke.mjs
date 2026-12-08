@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { smokeUi } from './smoke-ui.mjs';
+import { smokeStyles } from './smoke-styles.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(tmpdir(), 'vlint smoke '));
@@ -328,6 +329,7 @@ try {
     'PASS packed CLI: generated lint-staged/Husky installation, repeat, commit and test-file ignores',
   );
   await smokeUi({ cli, temporary, execute, contents });
+  await smokeStyles({ cli, temporary, execute, contents });
   console.log('All packed CLI smoke checks passed.');
 } catch (error) {
   console.error(error);

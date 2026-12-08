@@ -2,7 +2,10 @@ import { execa } from 'execa';
 import { createTranslator } from '@vlint/i18n';
 import type { Locale } from '@vlint/i18n';
 import { satisfies } from 'semver';
-import { inspectInstalledVersions } from '@vlint/utils';
+import {
+  inspectInstalledVersions,
+  inspectInstalledMetadata,
+} from '@vlint/utils';
 import { lstat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { InstallRequest, InstallResult } from '@vlint/shared';
@@ -41,10 +44,44 @@ export async function installDependencies(
       const version = versions[dependency.name];
       return (
         !version ||
+        (dependency.node &&
+          !satisfies(process.versions.node, dependency.node)) ||
         !satisfies(version, dependency.supported) ||
         !satisfies(version, dependency.declared ?? dependency.version)
       );
     });
+    if (
+      request.requirements.some((item) =>
+        ['stylelint', 'postcss', 'sass', 'less'].includes(item.tool),
+      )
+    ) {
+      const metadata = await inspectInstalledMetadata(
+        request.cwd,
+        request.requirements.map((item) => item.name),
+      );
+      const peerNames = [
+        ...new Set(
+          Object.values(metadata).flatMap((item) =>
+            Object.keys(item.peers ?? {}),
+          ),
+        ),
+      ];
+      const peers = await inspectInstalledVersions(request.cwd, peerNames);
+      for (const dependency of request.requirements) {
+        const item = metadata[dependency.name];
+        if (!item) continue;
+        if (
+          (item.node && !satisfies(process.versions.node, item.node)) ||
+          Object.entries(item.peers ?? {}).some(
+            ([name, range]) =>
+              !item.optionalPeers?.includes(name) &&
+              (!peers[name] || !satisfies(peers[name]!, range)),
+          )
+        ) {
+          if (!invalid.includes(dependency)) invalid.push(dependency);
+        }
+      }
+    }
     if (invalid.length)
       return {
         status: 'failed',

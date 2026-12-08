@@ -1,4 +1,33 @@
 export const en = {
+  'cli.stylelint': 'configure Stylelint for project styles',
+  'cli.postcss': 'configure PostCSS and Autoprefixer for Vite',
+  'cli.sass': 'install a compatible Sass compiler for Vite',
+  'cli.less': 'install a compatible Less compiler for Vite',
+  'prompt.stylelint': 'Stylelint (style quality checks)',
+  'prompt.postcss': 'PostCSS + Autoprefixer (Vite)',
+  'prompt.sass': 'Sass (Vite preprocessor)',
+  'prompt.less': 'Less (Vite preprocessor)',
+  'style.scan':
+    'Style inspection exceeds the supported file count or file size; existing files were preserved.',
+  'style.read': 'Unable to inspect style path {path}: {error}',
+  'style.syntax':
+    'Unsupported Vue style language: {syntax}. Existing style configuration was preserved.',
+  'style.profile':
+    'Stylelint requires an unambiguous compatible major version (16, 17 or 18) and Node runtime. Existing declarations were preserved.',
+  'style.dependency':
+    'Incompatible or ambiguous style dependency {name}; supported {supported}. Existing declarations were preserved.',
+  'style.node':
+    '{tool} requires Node.js {supported}; current version is {node}.',
+  'style.peer':
+    '{name} requires a compatible {peer} peer dependency ({supported}).',
+  'style.requiresVite':
+    'PostCSS, Sass and Less build integration requires a declared Vite dependency compatible with ^5.2, ^6, ^7 or ^8.',
+  'style.inherited':
+    'Multiple or inherited Stylelint configuration sources are preserved; automatic replacement is not supported.',
+  'style.postcssShape':
+    'PostCSS requires a single local static object configuration with a static plugins object or plugin-call array. Dynamic, inline, inherited or ambiguous configurations were preserved.',
+  'style.viteCss':
+    'External PostCSS integration cannot be confirmed safely: Vite uses an inline PostCSS configuration, Lightning CSS, or a dynamic CSS configuration. Existing settings were preserved.',
   'cli.elementPlus': 'configure Element Plus on-demand imports (Vue 3 + Vite)',
   'cli.tailwind': 'configure Tailwind CSS 4 with Vite (Preflight disabled)',
   'prompt.uiTools': 'Which UI frameworks should vlint configure? (optional)',
@@ -188,7 +217,7 @@ export const en = {
   'integration.multipleConfigs':
     'Multiple lint-staged configuration sources are preserved.',
   'integration.requiresTool':
-    'lint-staged requires a successfully configured or existing compatible ESLint/Prettier tool.',
+    'lint-staged requires a successfully configured or existing compatible ESLint, Prettier or Stylelint tool.',
   'integration.nodeVersion':
     'lint-staged 16 requires Node.js >=20.17.0. Existing dependencies are preserved.',
   'integration.legacyHusky':

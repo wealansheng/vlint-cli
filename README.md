@@ -1,6 +1,6 @@
 # vlint-cli
 
-将 ESLint、Prettier、可选的 lint-staged/Husky，以及 Vite 项目中的 Element Plus、Tailwind 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖并激活选择的 Git 钩子。日常检查由生成的 npm scripts 或提交钩子完成。
+将 ESLint、Prettier、Stylelint、样式处理工具、可选的 lint-staged/Husky，以及 Vite 项目中的 Element Plus、Tailwind 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖并激活选择的 Git 钩子。日常检查由生成的 npm scripts 或提交钩子完成。
 
 ## 使用
 
@@ -13,6 +13,8 @@ vlint --cwd ./my-project --yes --no-install
 vlint --cwd ./my-project --yes --lint-staged
 vlint --cwd ./my-project --yes --husky
 vlint --cwd ./my-vite-project --yes --element-plus --tailwind
+vlint --cwd ./my-project --yes --stylelint
+vlint --cwd ./my-vite-project --yes --stylelint --postcss --sass --less
 ```
 
 本仓库可直接运行构建产物：
@@ -33,16 +35,46 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 | `--husky`                     | 配置并激活 Husky pre-commit，同时启用 lint-staged              |
 | `--element-plus`              | 为 Vue 3 + Vite 项目接入 Element Plus 按需自动导入             |
 | `--tailwind`                  | 为 Vue 3 / React + Vite 项目接入 Tailwind 4，关闭 Preflight    |
+| `--stylelint`                 | 接入样式质量检查，支持 CSS、SCSS、Sass、Less、Vue              |
+| `--postcss`                   | 为 Vite 接入 PostCSS + Autoprefixer，不修改 Browserslist       |
+| `--sass`                      | 为 Vite 安装兼容的 Sass 编译器，优先保留 sass-embedded         |
+| `--less`                      | 为 Vite 安装兼容的 Less 编译器                                 |
 | `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义                                     |
 
 无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
 
 交互时先多选接入类别，默认选中“代码工具”：
 
-- **代码工具**：选择 ESLint、Prettier、lint-staged、Husky，再继续现有的配置问询。
+- **代码工具**：选择 ESLint、Prettier、Stylelint、PostCSS、Sass、Less、lint-staged、Husky，再继续现有的配置问询；新增样式工具默认不选。
 - **UI 框架**：选择 Element Plus、Tailwind CSS，默认不选，也可以留空；可单独选择此类别接入 UI。
 
 同时选择两类时依次询问代码工具、UI 框架，统一预览及执行接入。`--yes` 跳过问询，默认仍接入 ESLint、Prettier，只有显式传入 `--element-plus`、`--tailwind` 才增加相应 UI 工具。
+
+## 样式检查与处理
+
+Stylelint 可以在非 Vite 的独立项目中使用；PostCSS、Sass、Less 构建接入要求声明 Vite `^5.2 || ^6 || ^7 || ^8`。Vite 原生处理 CSS 注入和预处理器，不安装任何 Webpack loader。初始化不执行 lint、格式化或构建，不修改业务样式。
+
+Stylelint 根据实际样式、Vue style lang 和本次选择的 Sass/Less 生成 `stylelint.config.mjs`，并添加 `lint:style`、`lint:style:fix` scripts。脚本名称保持稳定，配置的 ignoreFiles 限定已启用语法并忽略测试、依赖、构建产物和检测到的符号链接。未来新增语法可再次运行 vlint 预览更新；自定义配置默认保留，唯一本地配置可交互确认后备份替换，已有不同内容的同名 script 不覆盖。多配置、祖先配置、不兼容依赖及无法解析的语法直接保留并跳过。CSS-in-JS 和 Stylus 不在支持范围内。
+
+Stylelint 不存在时按当前 Node 选择最高兼容版本；已有明确兼容的主版本保留，不自动升级或降级：
+
+| Stylelint | Node 环境                          | CSS / SCSS / Less 标准预设 |
+| --------- | ---------------------------------- | -------------------------- |
+| 18.2.0    | `^22.22.2 \|\| ^24.15.0 \|\| >=26` | 41.1.0 / 18.0.0 / 5.0.1    |
+| 17.16.0   | `>=20.19` 的其他兼容环境           | 40.0.0 / 17.0.0 / 4.1.0    |
+| 16.26.1   | 其余 CLI 支持的 Node 20+ 环境      | 39.0.1 / 16.0.0 / 3.0.1    |
+
+对应最低兼容 Stylelint 范围为 16.23.1+、17+、18+；配套预设按表固定版本作为兼容基线。Vue 使用 postcss-html 按 lang 分发语法，专用 SCSS/Less 规则只用于独立预处理文件；SFC 使用 CSS 语义规则和 Vue/预处理器兼容覆盖。
+
+PostCSS 新接入时生成 `postcss.config.mjs`，使用 `postcss@8.5.34`、`autoprefixer@10.7.1`，保留项目 Browserslist。既有单一静态 ESM/CommonJS 配置通过 AST 局部补充插件，保留顺序和其他选项；动态、继承、多配置、Vite 内联 PostCSS、自定义配置入口或 Lightning CSS 路径跳过，不强行替换。Stylelint 依赖 PostCSS 解析样式，不代表启用构建处理；未选择 PostCSS 就不会生成它的处理配置。
+
+Sass/Less 只安装开发依赖，不生成空配置或改写 Vite 设置。Sass 在 Node >=20.19 使用 1.108.2，较早 Node 20 使用 1.99.0；已有兼容 sass-embedded 优先复用，避免双编译器。Less 使用 4.9.1。现有不兼容声明保留并跳过；安装后重新验证版本、Node engines 和必需 peers。
+
+语法解析器固定为 postcss-scss 4.0.9、postcss-sass 0.5.0；postcss-html 在兼容 Node 时使用 2.0.1，否则使用 1.8.1；postcss-less 在 Node >=22 使用 8.1.0，否则使用 6.0.0。运行时不查询 latest。
+
+已识别的 Autoprefixer 配置允许与 Tailwind Vite 插件共存；未知处理路径保持保守跳过，避免双重 Tailwind 管线。Stylelint 为已识别的 Tailwind v4 指令及官方字符串 import 提供兼容覆盖；Tailwind 仍留在独立 CSS 文件，不进入 Sass/Less 管线。
+
+提交检查中，代码执行 ESLint → Prettier，Vue 执行 ESLint → Stylelint → Prettier，样式执行 Stylelint → Prettier，只加入可用工具；文件分组互斥，不并发改写同一文件。Stylelint 可以独立于 ESLint/Prettier 与 lint-staged/Husky 一起使用。
 
 ## UI 框架接入
 

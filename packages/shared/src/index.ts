@@ -2,7 +2,9 @@ import type { Locale } from '@vlint/i18n';
 export type { Locale } from '@vlint/i18n';
 
 export type LintTool = 'eslint' | 'prettier';
-export type Tool = LintTool | 'lint-staged' | 'husky';
+export type StyleTool = 'stylelint' | 'postcss' | 'sass' | 'less';
+export type StyleDialect = 'css' | 'scss' | 'sass' | 'less' | 'vue';
+export type Tool = LintTool | StyleTool | 'lint-staged' | 'husky';
 export type UiFramework = 'element-plus' | 'tailwind';
 export type IntegrationId = Tool | UiFramework;
 export type PackageManager = 'npm' | 'pnpm';
@@ -41,8 +43,26 @@ export interface UiSnapshot {
   elementPlusReady: boolean;
 }
 
+export interface InstalledMetadata {
+  version: string;
+  node?: string;
+  peers?: Record<string, string>;
+  optionalPeers?: string[];
+}
+
+export interface StyleSnapshot {
+  dialects: StyleDialect[];
+  issues: string[];
+  postcssIssues: string[];
+  viteIssue?: string;
+  autoprefixerOnly: boolean;
+  ignoredPaths?: string[];
+}
+
 export interface ProjectSnapshot {
   ui?: UiSnapshot;
+  styles?: StyleSnapshot;
+  installedMetadata?: Record<string, InstalledMetadata>;
   root: string;
   nodeVersion: string;
   manifest: PackageJson;
@@ -84,6 +104,10 @@ export interface CliOptions {
   husky?: boolean;
   elementPlus?: boolean;
   tailwind?: boolean;
+  stylelint?: boolean;
+  postcss?: boolean;
+  sass?: boolean;
+  less?: boolean;
 }
 
 export interface ResolvedChoices {
@@ -124,6 +148,7 @@ export interface DependencyRequirement {
   tool: IntegrationId;
   section?: 'dependencies' | 'devDependencies';
   declared?: string;
+  node?: string;
 }
 
 export interface InstallRequest {

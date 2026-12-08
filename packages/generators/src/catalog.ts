@@ -25,6 +25,55 @@ export const CATALOG = {
   husky: ['9.1.7', '>=9.1.7 <10'],
 } as const;
 
+export const STYLELINT_PROFILES = {
+  16: {
+    version: '16.26.1',
+    supported: '>=16.23.1 <17',
+    node: '>=20',
+    standard: '39.0.1',
+    scss: '16.0.0',
+    less: '3.0.1',
+  },
+  17: {
+    version: '17.16.0',
+    supported: '>=17 <18',
+    node: '>=20.19.0',
+    standard: '40.0.0',
+    scss: '17.0.0',
+    less: '4.1.0',
+  },
+  18: {
+    version: '18.2.0',
+    supported: '>=18 <19',
+    node: '^22.22.2 || ^24.15.0 || >=26',
+    standard: '41.1.0',
+    scss: '18.0.0',
+    less: '5.0.1',
+  },
+} as const;
+
+export const STYLE_CATALOG = {
+  postcss: { version: '8.5.34', supported: '>=8.5.34 <9', node: '>=20' },
+  autoprefixer: { version: '10.7.1', supported: '>=10.4 <11', node: '>=20' },
+  sass: { version: '1.108.2', supported: '>=1.99.0 <2', node: '>=20.19' },
+  sassLegacy: {
+    version: '1.99.0',
+    supported: '>=1.99.0 <1.100.0',
+    node: '>=20',
+  },
+  less: { version: '4.9.1', supported: '>=4.9.1 <5', node: '>=20' },
+  scssSyntax: { version: '4.0.9', supported: '>=4.0.9 <5', node: '>=20' },
+  sassSyntax: { version: '0.5.0', supported: '>=0.5 <0.6', node: '>=20' },
+  lessSyntax: { version: '8.1.0', supported: '>=8.1 <9', node: '>=22' },
+  lessSyntaxLegacy: { version: '6.0.0', supported: '>=6 <7', node: '>=20' },
+  htmlSyntax: {
+    version: '2.0.1',
+    supported: '>=2.0.1 <3',
+    node: '^22.12 || >=24',
+  },
+  htmlSyntaxLegacy: { version: '1.8.1', supported: '>=1.8.1 <2', node: '>=20' },
+} as const;
+
 export function requirement(
   name: string,
   key: keyof typeof CATALOG,

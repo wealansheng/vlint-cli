@@ -6,7 +6,18 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { applyEdits, modify } from 'jsonc-parser';
 import { VlintError } from '@vlint/shared';
-import type { ManifestPatch } from '@vlint/shared';
+import type { InstalledMetadata, ManifestPatch } from '@vlint/shared';
+
+export {
+  STYLELINT_CONFIGS,
+  POSTCSS_CONFIGS,
+  STYLE_PACKAGES,
+  POSTCSS_TEMPLATE,
+  StyleSourceError,
+  configurePostcss,
+  isAutoprefixerOnly,
+  inspectViteCss,
+} from './style-source.js';
 
 export {
   UiSourceError,
@@ -72,10 +83,68 @@ export async function inspectInstalledVersions(
   names: string[],
   io: Pick<typeof fs, 'readFile'> = fs,
 ): Promise<Record<string, string>> {
-  const versions: Record<string, string> = {};
+  const metadata = await inspectInstalledMetadata(root, names, io);
+  return Object.fromEntries(
+    Object.entries(metadata).map(([name, item]) => [name, item.version]),
+  );
+}
+
+export async function inspectInstalledMetadata(
+  root: string,
+  names: string[],
+  io: Pick<typeof fs, 'readFile'> = fs,
+): Promise<Record<string, InstalledMetadata>> {
+  const versions: Record<string, InstalledMetadata> = {};
   const require = createRequire(join(root, 'package.json'));
   for (const name of names) {
     try {
+      // Package metadata may be hidden behind import-only exports. Read it without loading code.
+      let search = root;
+      let metadataFound = false;
+      while (true) {
+        try {
+          const value = JSON.parse(
+            await io.readFile(
+              join(search, 'node_modules', name, 'package.json'),
+              'utf8',
+            ),
+          );
+          if (value.name === name && typeof value.version === 'string') {
+            versions[name] = {
+              version: value.version,
+              ...(typeof value.engines?.node === 'string'
+                ? { node: value.engines.node }
+                : {}),
+              ...(value.peerDependencies &&
+              typeof value.peerDependencies === 'object'
+                ? {
+                    peers: Object.fromEntries(
+                      Object.entries(value.peerDependencies).filter(
+                        (entry): entry is [string, string] =>
+                          typeof entry[1] === 'string',
+                      ),
+                    ),
+                  }
+                : {}),
+              optionalPeers: Object.keys(
+                value.peerDependenciesMeta ?? {},
+              ).filter((peer) => value.peerDependenciesMeta[peer]?.optional),
+            };
+            metadataFound = true;
+            break;
+          }
+        } catch (error) {
+          if (
+            (error as NodeJS.ErrnoException).code !== 'ENOENT' &&
+            (error as NodeJS.ErrnoException).code !== 'ENOTDIR'
+          )
+            throw error;
+        }
+        const parent = dirname(search);
+        if (parent === search) break;
+        search = parent;
+      }
+      if (metadataFound) continue;
       let entry: string;
       try {
         entry = require.resolve(`${name}/package.json`);
@@ -89,7 +158,26 @@ export async function inspectInstalledVersions(
             await io.readFile(join(directory, 'package.json'), 'utf8'),
           );
           if (value.name === name && typeof value.version === 'string') {
-            versions[name] = value.version;
+            versions[name] = {
+              version: value.version,
+              ...(typeof value.engines?.node === 'string'
+                ? { node: value.engines.node }
+                : {}),
+              ...(value.peerDependencies &&
+              typeof value.peerDependencies === 'object'
+                ? {
+                    peers: Object.fromEntries(
+                      Object.entries(value.peerDependencies).filter(
+                        (entry): entry is [string, string] =>
+                          typeof entry[1] === 'string',
+                      ),
+                    ),
+                  }
+                : {}),
+              optionalPeers: Object.keys(
+                value.peerDependenciesMeta ?? {},
+              ).filter((name) => value.peerDependenciesMeta[name]?.optional),
+            };
             break;
           }
         } catch (error) {

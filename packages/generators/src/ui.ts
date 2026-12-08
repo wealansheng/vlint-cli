@@ -215,7 +215,7 @@ export function addUiIntegrations(
           const hasLegacy =
             styles.some((item) => /@tailwind\b/.test(item.content)) ||
             !!ui!.tailwindConfigs.length ||
-            !!ui!.postcssConfigs.length;
+            (!!ui!.postcssConfigs.length && !snapshot.styles?.autoprefixerOnly);
           const tailwindStyles = styles.filter((item) =>
             /@import\s+['"]tailwindcss(?:\/[^'"]+)?['"]/.test(item.content),
           );

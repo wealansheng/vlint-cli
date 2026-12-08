@@ -1,4 +1,5 @@
 import type { ResolvedChoices } from '@vlint/shared';
+import { ELEMENT_APIS } from '@vlint/utils';
 
 export const PRETTIER_CONFIG = '{}\n';
 export const TEST_IGNORES = [
@@ -19,6 +20,7 @@ export function eslintConfig(
   choices: ResolvedChoices,
   withPrettier: boolean,
   esm: boolean,
+  elementPlus = false,
 ): string {
   const ts = choices.language === 'ts';
   const vue = choices.framework === 'vue';
@@ -76,7 +78,7 @@ export function eslintConfig(
             : []),
         ]
       : []),
-    `  { files: ${codeFiles}, languageOptions: { globals: { ${globals} } } },`,
+    `  { files: ${codeFiles}, languageOptions: { globals: { ${globals}${elementPlus ? ', ' + ELEMENT_APIS.map((name) => `${name}: "readonly"`).join(', ') : ''} } } },`,
     ...(!esm && choices.runtime === 'node' && choices.framework === 'none'
       ? [
           "  { files: ['**/*.js'], languageOptions: { sourceType: 'commonjs' } },",

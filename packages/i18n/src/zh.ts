@@ -1,7 +1,38 @@
 import type { MessageCatalog } from './index.js';
 
 export const zh = {
-  'cli.description': '将代码检查工具和可选的 Git 钩子安全接入项目',
+  'cli.elementPlus': '配置 Element Plus 按需自动导入（Vue 3 + Vite）',
+  'cli.tailwind': '通过 Vite 接入 Tailwind CSS 4（关闭 Preflight）',
+  'prompt.uiTools': '选择要配置的 UI 框架（可留空）',
+  'ui.requiresVite': 'UI 接入需要声明了 Vite 依赖的独立 Vue 3 或 React 项目。',
+  'ui.requiresVue':
+    'Element Plus 要求 Vue >=3.3.7 <4，且不存在 React 框架歧义。',
+  'ui.viteVersion':
+    'Vite 声明或已安装版本不兼容，支持范围为 {supported}。已有依赖已保留。',
+  'ui.nodeVersion': '{tool} 需要 Node.js {supported}，当前版本为 {node}。',
+  'ui.parse': '无法安全解析项目源码，未修改 UI 接入相关源码。',
+  'ui.configShape':
+    'Vite 配置必须直接导出静态对象，或通过 defineConfig 包裹该对象；动态配置、CommonJS 或多个配置已保留。',
+  'ui.pluginsShape':
+    'Vite plugins 必须为静态数组，并直接调用已导入的插件；动态组合已保留。',
+  'ui.pluginOptions': '无法安全合并已有 UI 插件选项，自定义配置已保留。',
+  'ui.ssr': 'UI 接入暂不支持 SSR、自定义 Vite root 或自定义构建入口。',
+  'ui.entry':
+    'Tailwind 要求根目录 index.html 中有且仅有一个 src/ 下的本地模块入口。',
+  'ui.styles': '无法安全检查入口引用的全部本地样式，已有样式配置已保留。',
+  'ui.path': '已保留不安全或无法读取的 UI 项目路径：{path}。{error}',
+  'ui.existingTailwind':
+    '无法安全迁移已有 Tailwind、PostCSS 或自定义 CSS 接入，原配置已保留。',
+  'ui.typesConflict': '已保留已有的自定义 Element Plus 声明输出：{path}',
+  'ui.preflightDisabled': 'Tailwind Preflight 已关闭，保留已有基础样式。',
+  'ui.tailwindReused':
+    '已复用兼容的 Tailwind 接入，保留其原有 CSS 和 Preflight 策略。',
+  'ui.lintGlobals':
+    '已保留自定义 ESLint 配置。如有需要，请将自动导入的 Element Plus API 声明为只读 globals：ElMessage、ElMessageBox、ElNotification、ElLoading。',
+  'ui.incompatible':
+    'UI 依赖 {name} 的声明或已安装版本不兼容，或声明存在歧义（支持范围 {supported}），已有声明已保留。',
+  'core.noSelections': '未选择代码工具或 UI 框架，没有写入文件或安装依赖。',
+  'cli.description': '将代码检查工具、Git 钩子和 Vite UI 框架安全接入项目',
   'cli.cwd': '包含 package.json 的目标项目目录',
   'cli.dryRun': '预览变更，不写入文件或安装依赖',
   'cli.yes': '使用安全默认值，保留冲突内容',
@@ -47,10 +78,8 @@ export const zh = {
   'prompt.tools': '选择要配置的代码工具',
   'prompt.lintStaged': 'lint-staged（检查暂存文件）',
   'prompt.husky': 'Husky（pre-commit 钩子，包含 lint-staged）',
-  'prompt.uiPreview':
-    'UI 框架：当前仅提供选项预览，暂不安装或生成配置（可留空）',
-  'prompt.elementPlus': 'Element Plus（暂未支持）',
-  'prompt.tailwind': 'Tailwind CSS（暂未支持）',
+  'prompt.elementPlus': 'Element Plus（Vue 3 + Vite，按需自动导入）',
+  'prompt.tailwind': 'Tailwind CSS 4（Vite，关闭 Preflight）',
   'prompt.framework': '项目框架',
   'prompt.plain': '普通 JavaScript / TypeScript 项目',
   'prompt.language': '编程语言',
@@ -79,11 +108,7 @@ export const zh = {
   'core.satisfied': '依赖已满足，无需安装。',
   'core.noChanges': '没有文件变更。',
   'core.hookCommand': '钩子激活命令：node .husky/install.mjs（目录：{root}）',
-  'core.uiPreview':
-    'UI 框架 {frameworks} 当前仅提供选项预览，未安装依赖或生成配置。',
   'core.dryRun': '仅预览：未写入文件或安装依赖。',
-  'core.noCodeTools':
-    '未选择代码工具；UI 框架仅提供预览，没有写入文件或安装依赖。',
   'core.backups': '备份目录：{path}',
   'core.installFailed':
     '配置已保存，依赖待安装。{error}\n请在 {root} 中重试：{command} install',

@@ -15,6 +15,7 @@ import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
 import { accepted, declarations } from './compatibility.js';
 import { addIntegrations } from './integrations.js';
+import { addUiIntegrations } from './ui.js';
 
 export { CATALOG } from './catalog.js';
 
@@ -81,6 +82,7 @@ function propose(
   choices: ResolvedChoices,
   tool: LintTool,
   prettier: boolean,
+  elementPlus = false,
 ): ToolProposal {
   const t = createTranslator(choices.locale);
   const files: Record<string, string> =
@@ -90,6 +92,7 @@ function propose(
             choices,
             prettier,
             snapshot.manifest.type === 'module',
+            elementPlus,
           ),
         }
       : {
@@ -128,9 +131,21 @@ function propose(
     replaceable = false;
   }
   for (const path of snapshot.configs[tool]) {
+    const previousGenerated =
+      tool === 'eslint' &&
+      elementPlus &&
+      path === 'eslint.config.mjs' &&
+      snapshot.files[path]?.content ===
+        eslintConfig(
+          choices,
+          prettier,
+          snapshot.manifest.type === 'module',
+          false,
+        );
     if (
       !(path in files) ||
-      snapshot.files[path]?.content !== files[path as keyof typeof files]
+      (!previousGenerated &&
+        snapshot.files[path]?.content !== files[path as keyof typeof files])
     )
       reasons.push(t('generator.configDiffers', { path }));
   }
@@ -140,6 +155,18 @@ function propose(
       existing !== null &&
       existing !== undefined &&
       existing !== content &&
+      !(
+        tool === 'eslint' &&
+        elementPlus &&
+        path === 'eslint.config.mjs' &&
+        existing ===
+          eslintConfig(
+            choices,
+            prettier,
+            snapshot.manifest.type === 'module',
+            false,
+          )
+      ) &&
       !reasons.includes(t('generator.configDiffers', { path }))
     )
       reasons.push(t('generator.configDiffers', { path }));
@@ -225,20 +252,6 @@ export function generatePlan(
   snapshot: ProjectSnapshot,
   choices: ResolvedChoices,
 ): ChangePlan {
-  // Resolve Prettier first so skipped Prettier cannot leave an ESLint integration behind.
-  const selected = new Set(choices.tools);
-  const prettierProposal = selected.has('prettier')
-    ? propose(snapshot, choices, 'prettier', false)
-    : null;
-  const active = (proposal: ToolProposal | null, tool: Tool) =>
-    !!proposal &&
-    (!proposal.conflict ||
-      (proposal.conflict.replaceable && choices.conflicts[tool] === 'replace'));
-  const prettierActive = active(prettierProposal, 'prettier');
-  const eslintProposal = selected.has('eslint')
-    ? propose(snapshot, choices, 'eslint', prettierActive)
-    : null;
-  const proposals = { eslint: eslintProposal, prettier: prettierProposal };
   const plan: ChangePlan = {
     root: snapshot.root,
     guards: snapshot.guards,
@@ -258,6 +271,24 @@ export function generatePlan(
       requirements: [],
     },
   };
+  addUiIntegrations(plan, snapshot, choices);
+  // UI groups are resolved first; only active or recognized Element Plus supplies globals.
+  const elementPlus =
+    plan.activeTools.includes('element-plus') ||
+    !!snapshot.ui?.elementPlusReady;
+  const selected = new Set(choices.tools);
+  const prettierProposal = selected.has('prettier')
+    ? propose(snapshot, choices, 'prettier', false)
+    : null;
+  const active = (proposal: ToolProposal | null, tool: Tool) =>
+    !!proposal &&
+    (!proposal.conflict ||
+      (proposal.conflict.replaceable && choices.conflicts[tool] === 'replace'));
+  const prettierActive = active(prettierProposal, 'prettier');
+  const eslintProposal = selected.has('eslint')
+    ? propose(snapshot, choices, 'eslint', prettierActive, elementPlus)
+    : null;
+  const proposals = { eslint: eslintProposal, prettier: prettierProposal };
   for (const tool of ['prettier', 'eslint'] as const) {
     const proposal = proposals[tool];
     if (!proposal) continue;
@@ -316,6 +347,12 @@ export function generatePlan(
     }
   }
   addIntegrations(plan, snapshot, choices);
+  if (
+    plan.activeTools.includes('element-plus') &&
+    snapshot.configs.eslint.length &&
+    !plan.activeTools.includes('eslint')
+  )
+    plan.warnings.push(createTranslator(choices.locale)('ui.lintGlobals'));
   const packageFile = snapshot.files['package.json']!;
   const after = patchManifest(packageFile.content!, plan.manifestPatches);
   if (after !== packageFile.content) {

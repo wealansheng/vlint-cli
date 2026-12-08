@@ -6,6 +6,7 @@ import { parseAllDocuments } from 'yaml';
 import { hash, inspectInstalledVersions } from '@vlint/utils';
 import { VlintError } from '@vlint/shared';
 import { inspectGit } from './git.js';
+import { detectUi, UI_PACKAGES } from './ui.js';
 import type {
   FileSnapshot,
   PackageJson,
@@ -374,6 +375,7 @@ export async function detectProject(
       'eslint-config-prettier',
       'lint-staged',
       'husky',
+      ...UI_PACKAGES,
     ],
     io,
   );
@@ -402,6 +404,7 @@ export async function detectProject(
   }
 
   return {
+    ui: await detectUi(root, manifest, files, guards, io, locale),
     root,
     nodeVersion: process.versions.node,
     manifest,

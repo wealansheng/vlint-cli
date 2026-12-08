@@ -98,13 +98,6 @@ export async function run(
   const snapshot = await adapters.detect(options.cwd, undefined, locale);
   const choices = await adapters.choose(snapshot, options);
   const plan = adapters.generate(snapshot, { ...choices, locale });
-  const uiFrameworks = (choices.uiFrameworks ?? []).map((framework) =>
-    framework === 'element-plus' ? 'Element Plus' : 'Tailwind CSS',
-  );
-  const uiNotice = uiFrameworks.length
-    ? t('core.uiPreview', { frameworks: uiFrameworks.join(', ') })
-    : '';
-  if (uiNotice) plan.warnings.push(uiNotice);
   adapters.log(renderPlan(plan, locale));
   if (options.dryRun) {
     adapters.log(t('core.dryRun'));
@@ -115,8 +108,8 @@ export async function run(
       installation: null,
     };
   }
-  if (!choices.tools.length) {
-    adapters.log(t('core.noCodeTools'));
+  if (!choices.tools.length && !choices.uiFrameworks?.length) {
+    adapters.log(t('core.noSelections'));
     return { exitCode: 0, plan, write: null, installation: null };
   }
   if (
@@ -163,7 +156,6 @@ export async function run(
   } else if (installation.setup === 'activated') {
     adapters.log(t('core.hookActivated'));
   }
-  if (uiNotice) adapters.log(uiNotice);
   return {
     exitCode:
       installation.status === 'failed' ? 1 : plan.skipped.length ? 2 : 0,

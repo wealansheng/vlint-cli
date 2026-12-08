@@ -8,6 +8,21 @@ import { applyEdits, modify } from 'jsonc-parser';
 import { VlintError } from '@vlint/shared';
 import type { ManifestPatch } from '@vlint/shared';
 
+export {
+  UiSourceError,
+  UI_PATHS,
+  ELEMENT_APIS,
+  TAILWIND_CSS,
+  parseSource,
+  sourceImports,
+  inspectViteSource,
+  configureTailwind,
+  hasTailwindPlugin,
+  configureElementPlus,
+  addStyleImport,
+  importedStyles,
+} from './ui-source.js';
+
 export function hash(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex');
 }

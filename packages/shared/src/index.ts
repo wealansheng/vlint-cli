@@ -4,6 +4,7 @@ export type { Locale } from '@vlint/i18n';
 export type LintTool = 'eslint' | 'prettier';
 export type Tool = LintTool | 'lint-staged' | 'husky';
 export type UiFramework = 'element-plus' | 'tailwind';
+export type IntegrationId = Tool | UiFramework;
 export type PackageManager = 'npm' | 'pnpm';
 export type Framework = 'none' | 'vue' | 'react';
 export type Language = 'js' | 'ts';
@@ -28,7 +29,20 @@ export interface PackageJson {
   engines?: { node?: string; [key: string]: unknown };
 }
 
+export interface UiSnapshot {
+  viteConfigs: string[];
+  entry: string | null;
+  styles: string[];
+  postcssConfigs: string[];
+  tailwindConfigs: string[];
+  issues: string[];
+  elementIssues?: string[];
+  entryIssue?: string;
+  elementPlusReady: boolean;
+}
+
 export interface ProjectSnapshot {
+  ui?: UiSnapshot;
   root: string;
   nodeVersion: string;
   manifest: PackageJson;
@@ -68,6 +82,8 @@ export interface CliOptions {
   packageManager?: PackageManager;
   lintStaged?: boolean;
   husky?: boolean;
+  elementPlus?: boolean;
+  tailwind?: boolean;
 }
 
 export interface ResolvedChoices {
@@ -78,11 +94,11 @@ export interface ResolvedChoices {
   language: Language;
   runtime: Runtime;
   packageManager: PackageManager;
-  conflicts: Partial<Record<Tool, ConflictDecision>>;
+  conflicts: Partial<Record<IntegrationId, ConflictDecision>>;
 }
 
 export interface Conflict {
-  tool: Tool;
+  tool: IntegrationId;
   reasons: string[];
   replaceable: boolean;
 }
@@ -92,20 +108,21 @@ export interface FileChange {
   before: string | null;
   after: string | null;
   expectedHash: string | null;
-  tools: Tool[];
+  tools: IntegrationId[];
 }
 
 export interface ManifestPatch {
   path: string[];
   value: unknown;
-  tool: Tool;
+  tool: IntegrationId;
 }
 
 export interface DependencyRequirement {
   name: string;
   version: string;
   supported: string;
-  tool: Tool;
+  tool: IntegrationId;
+  section?: 'dependencies' | 'devDependencies';
   declared?: string;
 }
 
@@ -126,8 +143,8 @@ export interface ChangePlan {
   manifestPatches: ManifestPatch[];
   dependencies: DependencyRequirement[];
   conflicts: Conflict[];
-  skipped: Array<{ tool: Tool; reasons: string[] }>;
-  activeTools: Tool[];
+  skipped: Array<{ tool: IntegrationId; reasons: string[] }>;
+  activeTools: IntegrationId[];
   install: InstallRequest;
   warnings: string[];
 }

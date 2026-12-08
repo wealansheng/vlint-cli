@@ -111,6 +111,10 @@ export async function resolveChoices(
       ...(options.lintStaged || options.husky ? ['lint-staged' as const] : []),
       ...(options.husky ? ['husky' as const] : []),
     ],
+    uiFrameworks: [
+      ...(options.elementPlus ? ['element-plus' as const] : []),
+      ...(options.tailwind ? ['tailwind' as const] : []),
+    ],
     framework: snapshot.framework,
     language: snapshot.language,
     runtime: snapshot.runtime,
@@ -130,7 +134,9 @@ export async function resolveChoices(
         { value: 'code-tools', label: t('prompt.codeTools') },
         { value: 'ui-frameworks', label: t('prompt.uiFrameworks') },
       ],
-      ['code-tools'],
+      options.elementPlus || options.tailwind
+        ? ['code-tools', 'ui-frameworks']
+        : ['code-tools'],
     ),
   );
   choices.tools = categories.includes('code-tools')
@@ -153,15 +159,16 @@ export async function resolveChoices(
   if (categories.includes('ui-frameworks'))
     choices.uiFrameworks = answer(
       await ui.multiselect<UiFramework>(
-        t('prompt.uiPreview'),
+        t('prompt.uiTools'),
         [
           { value: 'element-plus', label: t('prompt.elementPlus') },
           { value: 'tailwind', label: t('prompt.tailwind') },
         ],
-        [],
+        choices.uiFrameworks ?? [],
         { required: false },
       ),
     );
+  else choices.uiFrameworks = [];
   if (choices.tools.includes('husky') && !choices.tools.includes('lint-staged'))
     choices.tools.push('lint-staged');
   if (choices.tools.includes('eslint')) {
@@ -203,7 +210,14 @@ export async function resolveChoices(
     );
   }
   // Decisions are made in the same dependency order as the generator.
-  for (const tool of ['prettier', 'eslint', 'lint-staged', 'husky'] as const) {
+  for (const tool of [
+    'element-plus',
+    'tailwind',
+    'prettier',
+    'eslint',
+    'lint-staged',
+    'husky',
+  ] as const) {
     const conflict = generatePlan(snapshot, choices).conflicts.find(
       (item) => item.tool === tool,
     );

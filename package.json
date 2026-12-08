@@ -1,7 +1,7 @@
 {
   "name": "vlint-cli",
   "version": "1.1.0",
-  "description": "Safely introduce ESLint, Prettier and optional Git hooks into an existing project",
+  "description": "Safely introduce lint tools, Git hooks and Vite UI integrations into an existing project",
   "bin": {
     "vlint": "dist/cli.js"
   },
@@ -63,6 +63,7 @@
   "packageManager": "pnpm@12.26.0",
   "type": "module",
   "dependencies": {
+    "@babel/parser": "7.28.5",
     "@clack/prompts": "0.10.1",
     "commander": "13.1.0",
     "diff": "^8.0.0",
@@ -72,6 +73,7 @@
     "yaml": "^2.8.0"
   },
   "devDependencies": {
+    "@babel/types": "7.28.5",
     "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
     "@types/node": "^22.0.0",

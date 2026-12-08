@@ -1,6 +1,6 @@
 # vlint-cli
 
-将 ESLint、Prettier 以及可选的 lint-staged、Husky 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖并激活选择的 Git 钩子。日常检查由生成的 npm scripts 或提交钩子完成。
+将 ESLint、Prettier、可选的 lint-staged/Husky，以及 Vite 项目中的 Element Plus、Tailwind 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖并激活选择的 Git 钩子。日常检查由生成的 npm scripts 或提交钩子完成。
 
 ## 使用
 
@@ -12,6 +12,7 @@ vlint --cwd ./my-project --yes --dry-run
 vlint --cwd ./my-project --yes --no-install
 vlint --cwd ./my-project --yes --lint-staged
 vlint --cwd ./my-project --yes --husky
+vlint --cwd ./my-vite-project --yes --element-plus --tailwind
 ```
 
 本仓库可直接运行构建产物：
@@ -30,6 +31,8 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 | `--no-install`                | 写入配置和依赖声明，输出后续安装命令                           |
 | `--lint-staged`               | 配置暂存文件检查；不安装 Git 提交钩子                          |
 | `--husky`                     | 配置并激活 Husky pre-commit，同时启用 lint-staged              |
+| `--element-plus`              | 为 Vue 3 + Vite 项目接入 Element Plus 按需自动导入             |
+| `--tailwind`                  | 为 Vue 3 / React + Vite 项目接入 Tailwind 4，关闭 Preflight    |
 | `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义                                     |
 
 无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
@@ -37,9 +40,21 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 交互时先多选接入类别，默认选中“代码工具”：
 
 - **代码工具**：选择 ESLint、Prettier、lint-staged、Husky，再继续现有的配置问询。
-- **UI 框架**：预览 Element Plus、Tailwind CSS 选项，默认不选，也可以留空。当前暂未实现 UI 框架接入，不安装对应依赖或生成配置。
+- **UI 框架**：选择 Element Plus、Tailwind CSS，默认不选，也可以留空；可单独选择此类别接入 UI。
 
-同时选择两类时依次询问代码工具、UI 框架，仅执行代码工具接入，并提示 UI 框架未接入。仅选择 UI 框架时，展示预览后结束，不写入文件或安装依赖。`--yes` 跳过分类问询，继续使用原有代码工具默认值；UI 选择不保存到项目中。
+同时选择两类时依次询问代码工具、UI 框架，统一预览及执行接入。`--yes` 跳过问询，默认仍接入 ESLint、Prettier，只有显式传入 `--element-plus`、`--tailwind` 才增加相应 UI 工具。
+
+## UI 框架接入
+
+首版要求独立的 Vue 3 / React + Vite 项目，以及唯一的 `vite.config.js/mjs/ts/mts`。支持直接导出静态对象，或使用 `defineConfig` 包裹对象；plugins 必须是直接调用已导入插件的静态数组。函数配置、动态展开、CommonJS、多配置、SSR、自定义 root/构建入口保持原样并跳过受影响工具。
+
+Element Plus 仅支持 Vue `>=3.3.7 <4`，固定引入 `element-plus@2.14.9` 到 dependencies，以及 `unplugin-auto-import@21.1.0`、`unplugin-vue-components@32.1.0` 到 devDependencies。已有兼容声明保留其版本范围和分区。插件配置组件/API 的按需自动导入及 CSS 样式，不改写业务组件。TypeScript 项目的声明由开发或构建过程生成到 `src/vlint-element-plus-auto-imports.d.ts`、`src/vlint-element-plus-components.d.ts`，自定义同名文件不覆盖。同时生成的 ESLint 配置包含 Element Plus API 的只读 globals；已有自定义 ESLint 需要时会提示补充。
+
+Tailwind 固定引入 `tailwindcss@4.3.5` 和 `@tailwindcss/vite@4.3.5` 到 devDependencies，补充 Vite 插件、生成 `src/vlint-tailwind.css`，并向根 index.html 引用的唯一 `src/` 模块入口补充 CSS 导入。默认只引入 theme/utilities，不启用 Preflight，不改写原有 CSS/Sass。可识别的既有完整 v4 接入直接复用，保留其 CSS/Preflight 策略；v3、已有 PostCSS 路径或无法确认的自定义接入不自动迁移。
+
+兼容表以以上版本为最低基线，同主版本的兼容声明及已安装版本可复用；已有不兼容依赖不升级或降级。Vite 支持 `^5.2.0 || ^6 || ^7 || ^8`，保留已有版本。CLI 本身继续要求 Node.js >=20；Element Plus 自动导入工具链及 Vite 7/8 要求 `^20.19.0 || >=22.12.0`，较旧 Node 只跳过无法运行的工具。`--dry-run` 不写入，`--no-install` 仅保存配置和依赖声明，重复执行不重复添加插件或导入。
+
+配置采用 AST 局部编辑，不执行用户模块；共享 Vite 文件只生成一份变更。写入前检查所有相关快照，复用既有备份和回滚机制。无法安全合并的源码不会整份替换；独立生成的 Tailwind CSS 文件冲突可在交互确认后备份替换。一个 UI 工具跳过时，其他兼容工具仍可继续接入。
 
 ## 命令行语言
 

@@ -32,6 +32,8 @@ const program = configureCommandHelp(new Command(), locale)
   .option('--no-install', t('cli.noInstall'))
   .option('--lint-staged', t('cli.lintStaged'), false)
   .option('--husky', t('cli.husky'), false)
+  .option('--element-plus', t('cli.elementPlus'), false)
+  .option('--tailwind', t('cli.tailwind'), false)
   .addOption(
     new Option('--package-manager <manager>', t('cli.manager'))
       .choices(['npm', 'pnpm'])

@@ -1,6 +1,47 @@
 export const en = {
+  'cli.elementPlus': 'configure Element Plus on-demand imports (Vue 3 + Vite)',
+  'cli.tailwind': 'configure Tailwind CSS 4 with Vite (Preflight disabled)',
+  'prompt.uiTools': 'Which UI frameworks should vlint configure? (optional)',
+  'ui.requiresVite':
+    'UI integration requires an independent Vue 3 or React project with a declared Vite dependency.',
+  'ui.requiresVue':
+    'Element Plus requires Vue >=3.3.7 <4 without React framework ambiguity.',
+  'ui.viteVersion':
+    'Vite declaration or installed version is incompatible; supported {supported}. Existing dependencies are preserved.',
+  'ui.nodeVersion':
+    '{tool} requires Node.js {supported}; current version is {node}.',
+  'ui.parse':
+    'Cannot safely parse the project source. No UI source changes were made.',
+  'ui.configShape':
+    'Vite configuration must directly export a static object, optionally wrapped in defineConfig; dynamic, CommonJS or multiple configurations are preserved.',
+  'ui.pluginsShape':
+    'Vite plugins must be a static array of directly imported plugin calls; dynamic composition is preserved.',
+  'ui.pluginOptions':
+    'Existing UI plugin options cannot be merged safely; custom configuration is preserved.',
+  'ui.ssr':
+    'SSR, custom Vite roots and custom build entry points are not supported for UI integration.',
+  'ui.entry':
+    'Tailwind requires one local module entry under src/ in the root index.html.',
+  'ui.styles':
+    'Unable to inspect all local entry styles safely; existing style configuration is preserved.',
+  'ui.path':
+    'Unsafe or unreadable UI project path is preserved: {path}. {error}',
+  'ui.existingTailwind':
+    'Existing Tailwind, PostCSS or custom CSS integration cannot be safely migrated; it was preserved.',
+  'ui.typesConflict':
+    'Existing custom Element Plus declaration output is preserved: {path}',
+  'ui.preflightDisabled':
+    'Tailwind Preflight is disabled; existing base styles are preserved.',
+  'ui.tailwindReused':
+    'Existing compatible Tailwind integration was reused; its CSS and Preflight policy were preserved.',
+  'ui.lintGlobals':
+    'Custom ESLint configuration was preserved. If needed, declare these auto-imported Element Plus APIs as readonly globals: ElMessage, ElMessageBox, ElNotification, ElLoading.',
+  'ui.incompatible':
+    'UI dependency {name} is missing a compatible, unambiguous declaration or installed version (supported {supported}); existing declarations are preserved.',
+  'core.noSelections':
+    'No tools or UI frameworks selected. No files written or dependencies installed.',
   'cli.description':
-    'Safely introduce lint tooling and optional Git hooks into a project',
+    'Safely introduce lint tools, Git hooks and Vite UI integrations into a project',
   'cli.cwd': 'target directory containing package.json',
   'cli.dryRun': 'preview changes without writing or installing',
   'cli.yes': 'use safe defaults; preserve conflicting tools',
@@ -51,10 +92,8 @@ export const en = {
   'prompt.tools': 'Which code tools should vlint configure?',
   'prompt.lintStaged': 'lint-staged (check staged files)',
   'prompt.husky': 'Husky (pre-commit hook; includes lint-staged)',
-  'prompt.uiPreview':
-    'UI frameworks: preview only; no dependencies or configuration will be added (optional)',
-  'prompt.elementPlus': 'Element Plus (not yet supported)',
-  'prompt.tailwind': 'Tailwind CSS (not yet supported)',
+  'prompt.elementPlus': 'Element Plus (Vue 3 + Vite, on-demand imports)',
+  'prompt.tailwind': 'Tailwind CSS 4 (Vite, Preflight disabled)',
   'prompt.framework': 'Framework',
   'prompt.plain': 'Plain JavaScript / TypeScript',
   'prompt.language': 'Language',
@@ -84,11 +123,7 @@ export const en = {
   'core.satisfied': 'Dependencies already satisfied; no installation needed.',
   'core.noChanges': 'No file changes.',
   'core.hookCommand': 'Hook setup command: node .husky/install.mjs (in {root})',
-  'core.uiPreview':
-    'UI frameworks {frameworks} are preview-only; no dependencies were installed or configuration generated.',
   'core.dryRun': 'Dry run: no files written and no dependencies installed.',
-  'core.noCodeTools':
-    'No code tools selected; UI frameworks are preview-only. No files written or dependencies installed.',
   'core.backups': 'Backups: {path}',
   'core.installFailed':
     'Configuration saved; dependencies are pending installation. {error}\nRetry in {root}: {command} install',

@@ -12,21 +12,27 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
+import { smokeUi } from './smoke-ui.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(tmpdir(), 'vlint smoke '));
 const cache = resolve(repository, '.cache/npm-smoke');
-const execute = (command, args, cwd, extra = {}) =>
-  execa(command, args, {
+const execute = (command, args, cwd, extra = {}) => {
+  const { env: extraEnv, ...extraOptions } = extra;
+  return execa(command, args, {
     cwd,
     env: {
       npm_config_cache: cache,
       npm_config_audit: 'false',
       npm_config_fund: 'false',
+      APPDATA: join(temporary, 'user-settings'),
+      XDG_CONFIG_HOME: join(temporary, 'user-settings'),
+      ...extraEnv,
     },
     timeout: 180_000,
-    ...extra,
+    ...extraOptions,
   });
+};
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 async function contents(directory, prefix = '') {
@@ -321,6 +327,7 @@ try {
   console.log(
     'PASS packed CLI: generated lint-staged/Husky installation, repeat, commit and test-file ignores',
   );
+  await smokeUi({ cli, temporary, execute, contents });
   console.log('All packed CLI smoke checks passed.');
 } catch (error) {
   console.error(error);

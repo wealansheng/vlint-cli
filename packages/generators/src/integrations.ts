@@ -1,3 +1,4 @@
+import { createTranslator } from '@vlint/i18n';
 import { minVersion, satisfies, validRange } from 'semver';
 import { resolve } from 'node:path';
 import type {
@@ -32,6 +33,7 @@ function applyIntegration(
   choices: ResolvedChoices,
   group: Integration,
 ): boolean {
+  const t = createTranslator(choices.locale);
   const { tool, reasons } = group;
   for (const dependency of group.dependencies) {
     const existing = declarations(snapshot, dependency.name);
@@ -41,24 +43,29 @@ function applyIntegration(
       existing.some((item) => item.section === 'optionalDependencies')
     ) {
       reasons.push(
-        `Incompatible or ambiguous dependency ${dependency.name}; supported ${dependency.supported}. Existing declarations are preserved.`,
+        t('integration.incompatible', {
+          name: dependency.name,
+          supported: dependency.supported,
+        }),
       );
       group.replaceable = false;
     }
   }
   if (tool === 'lint-staged' && snapshot.inheritedConfigs[tool].length) {
     reasons.push(
-      `Inherited lint-staged configuration is preserved: ${snapshot.inheritedConfigs[tool].join(', ')}`,
+      t('integration.inherited', {
+        paths: snapshot.inheritedConfigs[tool].join(', '),
+      }),
     );
     group.replaceable = false;
   }
   if (tool === 'lint-staged' && snapshot.configs[tool].length > 1) {
-    reasons.push('Multiple lint-staged configuration sources are preserved.');
+    reasons.push(t('integration.multipleConfigs'));
     group.replaceable = false;
   }
   for (const path of snapshot.configs[tool]) {
     if (!(path in group.files))
-      reasons.push(`Existing configuration differs: ${path}`);
+      reasons.push(t('generator.configDiffers', { path }));
   }
   for (const [path, content] of Object.entries(group.files)) {
     const before = snapshot.files[path]?.content;
@@ -68,12 +75,12 @@ function applyIntegration(
       before !== content &&
       !group.mergedFiles?.includes(path)
     )
-      reasons.push(`Existing configuration differs: ${path}`);
+      reasons.push(t('generator.configDiffers', { path }));
   }
   for (const [name, value] of Object.entries(group.scripts)) {
     const before = snapshot.manifest.scripts?.[name];
     if (name !== 'prepare' && before !== undefined && before !== value)
-      reasons.push(`Existing script differs: ${name}`);
+      reasons.push(t('generator.scriptDiffers', { name }));
   }
   if (reasons.length) {
     plan.conflicts.push({ tool, reasons, replaceable: group.replaceable });
@@ -137,6 +144,7 @@ export function addIntegrations(
   snapshot: ProjectSnapshot,
   choices: ResolvedChoices,
 ): void {
+  const t = createTranslator(choices.locale);
   const wantsHusky = choices.tools.includes('husky');
   if (!wantsHusky && !choices.tools.includes('lint-staged')) return;
   const eslintDeclarations = declarations(snapshot, 'eslint');
@@ -166,14 +174,9 @@ export function addIntegrations(
     stagedMajor === 15 ||
     (!stagedDeclaration && !satisfies(snapshot.nodeVersion, '>=20.17.0'));
   const stagedReasons: string[] = [];
-  if (!eslint && !prettier)
-    stagedReasons.push(
-      'lint-staged requires a successfully configured or existing compatible ESLint/Prettier tool.',
-    );
+  if (!eslint && !prettier) stagedReasons.push(t('integration.requiresTool'));
   if (!use15 && !satisfies(snapshot.nodeVersion, '>=20.17.0'))
-    stagedReasons.push(
-      'lint-staged 16 requires Node.js >=20.17.0. Existing dependencies are preserved.',
-    );
+    stagedReasons.push(t('integration.nodeVersion'));
   const staged = applyIntegration(plan, snapshot, choices, {
     tool: 'lint-staged',
     files: {
@@ -194,21 +197,15 @@ export function addIntegrations(
   if (!wantsHusky) return;
   const reasons: string[] = [];
   if (snapshot.configs.husky.some((path) => !path.startsWith('.husky/')))
-    reasons.push(
-      'Legacy Husky configuration is preserved; automatic migration is not supported.',
-    );
-  if (!staged)
-    reasons.push(
-      'Husky setup was skipped because lint-staged could not be configured safely.',
-    );
+    reasons.push(t('integration.legacyHusky'));
+  if (!staged) reasons.push(t('integration.skippedHusky'));
   if (!snapshot.git?.isRoot || snapshot.git.issue)
-    reasons.push(
-      snapshot.git?.issue ??
-        'Husky requires a Git repository at the project root.',
-    );
+    reasons.push(snapshot.git?.issue ?? t('integration.requiresGit'));
   if (snapshot.git?.nativeHooks.length)
     reasons.push(
-      `Existing native Git hooks are preserved: ${snapshot.git.nativeHooks.join(', ')}`,
+      t('integration.nativeHooks', {
+        hooks: snapshot.git.nativeHooks.join(', '),
+      }),
     );
   const beforePrepare = snapshot.manifest.scripts?.prepare;
   const prepare = !beforePrepare

@@ -1,4 +1,6 @@
 import { createPatch } from 'diff';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import { detectProject } from '@vlint/detect';
 import { generatePlan } from '@vlint/generators';
 import { resolveChoices, confirmPlan } from '@vlint/prompts';
@@ -30,10 +32,11 @@ export interface RunResult {
   installation: InstallResult | null;
 }
 
-export function renderPlan(plan: ChangePlan): string {
+export function renderPlan(plan: ChangePlan, locale: Locale = 'en'): string {
+  const t = createTranslator(locale);
   const lines = [
-    `Project: ${plan.root}`,
-    `Tools: ${plan.activeTools.join(', ') || 'none'}`,
+    t('core.project', { root: plan.root }),
+    t('core.tools', { tools: plan.activeTools.join(', ') || t('core.none') }),
   ];
   for (const change of plan.files) {
     lines.push(
@@ -48,19 +51,28 @@ export function renderPlan(plan: ChangePlan): string {
   }
   for (const dependency of plan.dependencies)
     lines.push(
-      `Dependency: ${dependency.name} (supported ${dependency.supported})`,
+      t('core.dependency', {
+        name: dependency.name,
+        supported: dependency.supported,
+      }),
     );
   for (const item of plan.skipped)
-    lines.push(`Skipped ${item.tool}: ${item.reasons.join('; ')}`);
-  for (const warning of plan.warnings) lines.push(`Warning: ${warning}`);
+    lines.push(
+      t('core.skipped', { tool: item.tool, reasons: item.reasons.join('; ') }),
+    );
+  for (const warning of plan.warnings)
+    lines.push(t('core.warning', { message: warning }));
   lines.push(
     plan.install.required
-      ? `Install command: ${plan.install.command} install (in ${plan.install.cwd})`
-      : 'Dependencies already satisfied; no installation needed.',
+      ? t('core.installCommand', {
+          command: plan.install.command,
+          root: plan.install.cwd,
+        })
+      : t('core.satisfied'),
   );
-  if (!plan.files.length) lines.push('No file changes.');
+  if (!plan.files.length) lines.push(t('core.noChanges'));
   if (plan.install.setupHusky)
-    lines.push(`Hook setup command: node .husky/install.mjs (in ${plan.root})`);
+    lines.push(t('core.hookCommand', { root: plan.root }));
   return lines.join('\n');
 }
 
@@ -68,6 +80,8 @@ export async function run(
   options: CliOptions,
   overrides: Partial<CoreAdapters> = {},
 ): Promise<RunResult> {
+  const locale = options.locale ?? 'en';
+  const t = createTranslator(locale);
   const adapters: CoreAdapters = {
     detect: detectProject,
     choose: resolveChoices,
@@ -80,16 +94,20 @@ export async function run(
     ...overrides,
   };
   if (!options.yes && !adapters.isInteractive())
-    throw new VlintError(
-      'Non-interactive terminal: pass --yes to accept safe defaults.',
-      2,
-    );
-  const snapshot = await adapters.detect(options.cwd);
+    throw new VlintError(t('core.nonInteractive'), 2);
+  const snapshot = await adapters.detect(options.cwd, undefined, locale);
   const choices = await adapters.choose(snapshot, options);
-  const plan = adapters.generate(snapshot, choices);
-  adapters.log(renderPlan(plan));
+  const plan = adapters.generate(snapshot, { ...choices, locale });
+  const uiFrameworks = (choices.uiFrameworks ?? []).map((framework) =>
+    framework === 'element-plus' ? 'Element Plus' : 'Tailwind CSS',
+  );
+  const uiNotice = uiFrameworks.length
+    ? t('core.uiPreview', { frameworks: uiFrameworks.join(', ') })
+    : '';
+  if (uiNotice) plan.warnings.push(uiNotice);
+  adapters.log(renderPlan(plan, locale));
   if (options.dryRun) {
-    adapters.log('Dry run: no files written and no dependencies installed.');
+    adapters.log(t('core.dryRun'));
     return {
       exitCode: plan.skipped.length ? 2 : 0,
       plan,
@@ -97,40 +115,55 @@ export async function run(
       installation: null,
     };
   }
+  if (!choices.tools.length) {
+    adapters.log(t('core.noCodeTools'));
+    return { exitCode: 0, plan, write: null, installation: null };
+  }
   if (
     !options.yes &&
     (plan.files.length ||
       (options.install && (plan.install.required || plan.install.setupHusky)))
   )
-    await adapters.confirm();
-  const write = await adapters.write(plan);
-  if (write.backupDirectory) adapters.log(`Backups: ${write.backupDirectory}`);
+    await adapters.confirm(undefined, locale);
+  const write = await adapters.write(plan, { locale });
+  if (write.backupDirectory)
+    adapters.log(t('core.backups', { path: write.backupDirectory }));
   const installation = options.install
-    ? await adapters.install(plan.install)
+    ? await adapters.install(plan.install, undefined, undefined, locale)
     : { status: 'skipped' as const };
   if (installation.status === 'failed') {
     adapters.log(
-      `Configuration saved; dependencies are pending installation. ${installation.error ?? ''}\nRetry in ${plan.root}: ${plan.install.command} install`,
+      t('core.installFailed', {
+        error: installation.error ?? '',
+        root: plan.root,
+        command: plan.install.command,
+      }),
     );
   } else if (!options.install && plan.install.required) {
     adapters.log(
-      `Configuration saved; dependencies are pending installation. Run in ${plan.root}: ${plan.install.command} install`,
+      t('core.installPending', {
+        root: plan.root,
+        command: plan.install.command,
+      }),
     );
   } else {
     adapters.log(
-      `Completed: ${plan.activeTools.join(', ') || 'no tools changed'}; ${write.changed.length} file(s) changed; installation ${installation.status}.`,
+      t('core.completed', {
+        tools: plan.activeTools.join(', ') || t('core.noToolsChanged'),
+        count: write.changed.length,
+        status: t(`status.${installation.status}`),
+      }),
     );
   }
   if (
     plan.install.setupHusky &&
     (!options.install || installation.setup === 'pending')
   ) {
-    adapters.log(
-      `Husky hooks are pending activation. After installing dependencies, run in ${plan.root}: node .husky/install.mjs`,
-    );
+    adapters.log(t('core.hookPending', { root: plan.root }));
   } else if (installation.setup === 'activated') {
-    adapters.log('Husky pre-commit hook activated.');
+    adapters.log(t('core.hookActivated'));
   }
+  if (uiNotice) adapters.log(uiNotice);
   return {
     exitCode:
       installation.status === 'failed' ? 1 : plan.skipped.length ? 2 : 0,

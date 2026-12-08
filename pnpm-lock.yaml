@@ -264,6 +264,9 @@ importers:
       '@vlint/generators':
         specifier: workspace:*
         version: link:../generators
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/install':
         specifier: workspace:*
         version: link:../install
@@ -279,6 +282,9 @@ importers:
 
   packages/detect:
     dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared
@@ -288,6 +294,9 @@ importers:
 
   packages/generators:
     dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared
@@ -295,8 +304,13 @@ importers:
         specifier: workspace:*
         version: link:../utils
 
+  packages/i18n: {}
+
   packages/install:
     dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared
@@ -309,20 +323,33 @@ importers:
       '@vlint/generators':
         specifier: workspace:*
         version: link:../generators
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
 
   packages/utils:
     dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/writers:
     dependencies:
+      '@vlint/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vlint/shared':
         specifier: workspace:*
         version: link:../shared

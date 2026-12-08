@@ -1,4 +1,6 @@
 import * as fs from 'node:fs/promises';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseAllDocuments } from 'yaml';
 import { hash, inspectInstalledVersions } from '@vlint/utils';
@@ -101,14 +103,16 @@ function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT';
 }
 
-async function snapshotFile(path: string, io: DetectIO): Promise<FileSnapshot> {
+async function snapshotFile(
+  path: string,
+  io: DetectIO,
+  locale: Locale,
+): Promise<FileSnapshot> {
+  const t = createTranslator(locale);
   try {
     const stat = await io.lstat(path);
     if (stat.isSymbolicLink() || !stat.isFile())
-      throw new VlintError(
-        `Expected a regular file, refusing unsafe path: ${path}`,
-        2,
-      );
+      throw new VlintError(t('detect.unsafe', { path }), 2);
     const bytes = await io.readFile(path);
     // bun.lockb is only a package-manager signal, not a text configuration.
     const content = path.endsWith('bun.lockb')
@@ -123,15 +127,20 @@ async function snapshotFile(path: string, io: DetectIO): Promise<FileSnapshot> {
   }
 }
 
-function parseManifest(content: string, path: string): PackageJson {
+function parseManifest(
+  content: string,
+  path: string,
+  locale: Locale,
+): PackageJson {
+  const t = createTranslator(locale);
   let parsed: unknown;
   try {
     parsed = JSON.parse(content.replace(/^\uFEFF/, ''));
   } catch {
-    throw new VlintError(`Invalid package.json JSON: ${path}`, 2);
+    throw new VlintError(t('detect.invalidJson', { path }), 2);
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-    throw new VlintError(`Expected a package.json object: ${path}`, 2);
+    throw new VlintError(t('detect.expectedObject', { path }), 2);
   const manifest = parsed as PackageJson;
   for (const field of [
     'scripts',
@@ -148,14 +157,14 @@ function parseManifest(content: string, path: string): PackageJson {
         Array.isArray(value) ||
         Object.values(value).some((item) => typeof item !== 'string'))
     ) {
-      throw new VlintError(`Invalid package.json field: ${field}`, 2);
+      throw new VlintError(t('detect.invalidField', { field }), 2);
     }
   }
   if (
     manifest.packageManager !== undefined &&
     typeof manifest.packageManager !== 'string'
   )
-    throw new VlintError('Invalid packageManager field.', 2);
+    throw new VlintError(t('detect.invalidManager'), 2);
   if (
     manifest.engines !== undefined &&
     (!manifest.engines ||
@@ -164,17 +173,19 @@ function parseManifest(content: string, path: string): PackageJson {
       (manifest.engines.node !== undefined &&
         typeof manifest.engines.node !== 'string'))
   )
-    throw new VlintError('Invalid engines.node field.', 2);
+    throw new VlintError(t('detect.invalidEngine'), 2);
   return manifest;
 }
 
 export async function detectProject(
   target: string,
   io: DetectIO = fs,
+  locale: Locale = 'en',
 ): Promise<ProjectSnapshot> {
+  const t = createTranslator(locale);
   const root = await io.realpath(resolve(target));
   const local = await Promise.all(
-    CANDIDATES.map((name) => snapshotFile(join(root, name), io)),
+    CANDIDATES.map((name) => snapshotFile(join(root, name), io, locale)),
   );
   const files = Object.fromEntries(
     local.map((file) => [
@@ -184,11 +195,8 @@ export async function detectProject(
   );
   const packageFile = files['package.json']!;
   if (packageFile.content === null)
-    throw new VlintError(
-      `No package.json in ${root}. Specify an independent project with --cwd.`,
-      2,
-    );
-  const manifest = parseManifest(packageFile.content, packageFile.path);
+    throw new VlintError(t('detect.noManifest', { root }), 2);
+  const manifest = parseManifest(packageFile.content, packageFile.path, locale);
   const guards = [...local];
   const blockers: string[] = [];
   const warnings: string[] = [];
@@ -211,7 +219,7 @@ export async function detectProject(
           ...PRETTIER_CONFIGS,
           ...STAGED_CONFIGS,
           '.prettierignore',
-        ].map((name) => snapshotFile(join(directory, name), io)),
+        ].map((name) => snapshotFile(join(directory, name), io, locale)),
       );
       guards.push(...parentFiles);
       const parentPackage = parentFiles.find(
@@ -220,7 +228,7 @@ export async function detectProject(
       parentManifest =
         parentPackage.content === null
           ? {}
-          : parseManifest(parentPackage.content, parentPackage.path);
+          : parseManifest(parentPackage.content, parentPackage.path, locale);
       for (const file of parentFiles.filter((file) => file.content !== null)) {
         const basename = relative(directory, file.path);
         if (
@@ -252,7 +260,7 @@ export async function detectProject(
       parentManifest.workspaces !== undefined ||
       (workspaceFile?.content !== null && workspaceFile?.content !== undefined)
     ) {
-      blockers.push(`Workspace projects are not supported in v1: ${directory}`);
+      blockers.push(t('detect.workspace', { path: directory }));
     }
     const parent = dirname(directory);
     if (parent === directory) break;
@@ -268,12 +276,10 @@ export async function detectProject(
   const has = (name: string) => Object.hasOwn(dependencies, name);
   const ambiguities: string[] = [];
   if (has('vue') && has('react'))
-    ambiguities.push(
-      'Both Vue and React were detected. Choose the primary framework.',
-    );
+    ambiguities.push(t('detect.ambiguousFramework'));
   const framework = has('vue') ? 'vue' : has('react') ? 'react' : 'none';
   if (has('next') || has('nuxt') || has('@nuxt/kit'))
-    blockers.push('Next/Nuxt-specific configuration is not supported in v1.');
+    blockers.push(t('detect.unsupportedFramework'));
   const signals: string[] = [];
   if (manifest.packageManager)
     signals.push(manifest.packageManager.split('@')[0]!);
@@ -348,7 +354,7 @@ export async function detectProject(
         )
           throw new Error('Expected object');
       } catch {
-        blockers.push(`Invalid lockfile: ${name}`);
+        blockers.push(t('detect.invalidLockfile', { path: name }));
       }
     }
   }
@@ -419,6 +425,6 @@ export async function detectProject(
     inheritedConfigs,
     legacyEslint,
     installed,
-    git: await inspectGit(root),
+    git: await inspectGit(root, locale),
   };
 }

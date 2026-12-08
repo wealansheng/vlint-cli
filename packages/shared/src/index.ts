@@ -1,5 +1,9 @@
+import type { Locale } from '@vlint/i18n';
+export type { Locale } from '@vlint/i18n';
+
 export type LintTool = 'eslint' | 'prettier';
 export type Tool = LintTool | 'lint-staged' | 'husky';
+export type UiFramework = 'element-plus' | 'tailwind';
 export type PackageManager = 'npm' | 'pnpm';
 export type Framework = 'none' | 'vue' | 'react';
 export type Language = 'js' | 'ts';
@@ -56,6 +60,7 @@ export interface ProjectSnapshot {
 }
 
 export interface CliOptions {
+  locale?: Locale;
   cwd: string;
   dryRun: boolean;
   yes: boolean;
@@ -66,7 +71,9 @@ export interface CliOptions {
 }
 
 export interface ResolvedChoices {
+  locale?: Locale;
   tools: Tool[];
+  uiFrameworks?: UiFramework[];
   framework: Framework;
   language: Language;
   runtime: Runtime;
@@ -148,7 +155,7 @@ export class VlintError extends Error {
 }
 
 export class CancelledError extends VlintError {
-  constructor() {
-    super('Operation cancelled. No configuration was written.', 130);
+  constructor(message = 'Operation cancelled. No configuration was written.') {
+    super(message, 130);
   }
 }

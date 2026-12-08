@@ -1,4 +1,6 @@
 import * as fs from 'node:fs/promises';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import { isAbsolute, join, resolve } from 'node:path';
 import { execa } from 'execa';
 import type { ProjectSnapshot } from '@vlint/shared';
@@ -6,7 +8,9 @@ import type { ProjectSnapshot } from '@vlint/shared';
 /** Read-only Git queries. Never initialize a repository or alter its configuration. */
 export async function inspectGit(
   root: string,
+  locale: Locale = 'en',
 ): Promise<NonNullable<ProjectSnapshot['git']>> {
+  const t = createTranslator(locale);
   const base = {
     isRoot: false,
     hooksPath: null,
@@ -25,19 +29,17 @@ export async function inspectGit(
     if (top.exitCode !== 0)
       return {
         ...base,
-        issue:
-          'Husky requires a Git repository. Run git init before enabling Husky.',
+        issue: t('git.noRepository'),
       };
     const gitRoot = await fs.realpath(top.stdout.trim());
     if (gitRoot !== root)
       return {
         ...base,
-        issue:
-          'Husky setup requires the project directory to be the Git repository root.',
+        issue: t('git.notRoot'),
       };
     const config = await git(['config', '--get', 'core.hooksPath']);
     if (config.exitCode !== 0 && config.exitCode !== 1)
-      return { ...base, issue: 'Unable to inspect core.hooksPath safely.' };
+      return { ...base, issue: t('git.inspectPath') };
     const hooksPath = config.exitCode === 0 ? config.stdout.trim() : null;
     if (
       hooksPath !== null &&
@@ -47,7 +49,7 @@ export async function inspectGit(
         ...base,
         isRoot: true,
         hooksPath,
-        issue: `Custom core.hooksPath is preserved: ${hooksPath}`,
+        issue: t('git.customPath', { path: hooksPath }),
       };
     }
     const hooks = await git(['rev-parse', '--git-path', 'hooks']);
@@ -56,7 +58,7 @@ export async function inspectGit(
         ...base,
         isRoot: true,
         hooksPath,
-        issue: 'Unable to inspect existing native Git hooks.',
+        issue: t('git.inspectHooks'),
       };
     const hooksDirectory = isAbsolute(hooks.stdout.trim())
       ? hooks.stdout.trim()
@@ -88,7 +90,7 @@ export async function inspectGit(
           ...base,
           isRoot: true,
           hooksPath,
-          issue: 'A symbolic link in the Husky bootstrap path is preserved.',
+          issue: t('git.bootstrapLink'),
         };
       const entries = await fs.readdir(join(root, '.husky/_'), {
         withFileTypes: true,
@@ -98,8 +100,7 @@ export async function inspectGit(
           ...base,
           isRoot: true,
           hooksPath,
-          issue:
-            'Symbolic links in the Husky bootstrap directory are preserved.',
+          issue: t('git.bootstrapLinks'),
         };
       bootstrapExists = (
         await fs.lstat(join(root, '.husky/_/pre-commit'))
@@ -111,7 +112,9 @@ export async function inspectGit(
   } catch (error) {
     return {
       ...base,
-      issue: `Unable to inspect Git for Husky: ${error instanceof Error ? error.message : String(error)}`,
+      issue: t('git.inspectFailed', {
+        error: error instanceof Error ? error.message : String(error),
+      }),
     };
   }
 }

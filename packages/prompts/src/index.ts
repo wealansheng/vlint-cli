@@ -1,4 +1,6 @@
 import * as clack from '@clack/prompts';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import { generatePlan } from '@vlint/generators';
 import { CancelledError, VlintError } from '@vlint/shared';
 import type {
@@ -8,7 +10,10 @@ import type {
   ProjectSnapshot,
   ResolvedChoices,
   Tool,
+  UiFramework,
 } from '@vlint/shared';
+
+type SetupCategory = 'code-tools' | 'ui-frameworks';
 
 export interface PromptAdapter {
   select<T extends string>(
@@ -20,59 +25,77 @@ export interface PromptAdapter {
     message: string,
     options: Array<{ value: T; label: string }>,
     initialValues: T[],
+    settings?: { required?: boolean },
   ): Promise<T[] | symbol>;
   confirm(message: string, initialValue: boolean): Promise<boolean | symbol>;
 }
 
-export const terminalPrompts: PromptAdapter = {
-  select: async <T extends string>(
-    message: string,
-    options: Array<{ value: T; label: string }>,
-    initialValue: T,
-  ) =>
-    (await clack.select<string>({ message, options, initialValue })) as
-      T | symbol,
-  multiselect: async <T extends string>(
-    message: string,
-    options: Array<{ value: T; label: string }>,
-    initialValues: T[],
-  ) =>
-    (await clack.multiselect<string>({
-      message,
-      options,
-      initialValues,
-      required: true,
-    })) as T[] | symbol,
-  confirm: (message, initialValue) => clack.confirm({ message, initialValue }),
-};
+export function createTerminalPrompts(locale: Locale = 'en'): PromptAdapter {
+  const t = createTranslator(locale);
+  return {
+    select: async <T extends string>(
+      message: string,
+      options: Array<{ value: T; label: string }>,
+      initialValue: T,
+    ) =>
+      (await clack.select<string>({ message, options, initialValue })) as
+        T | symbol,
+    multiselect: async <T extends string>(
+      message: string,
+      options: Array<{ value: T; label: string }>,
+      initialValues: T[],
+      settings?: { required?: boolean },
+    ) =>
+      (await clack.multiselect<string>({
+        message,
+        options,
+        initialValues,
+        required: settings?.required ?? true,
+      })) as T[] | symbol,
+    confirm: (message, initialValue) =>
+      clack.confirm({
+        message,
+        initialValue,
+        active: t('prompt.yes'),
+        inactive: t('prompt.no'),
+      }),
+  };
+}
 
-export function unwrap<T>(value: T | symbol): T {
-  if (typeof value === 'symbol') throw new CancelledError();
+export const terminalPrompts = createTerminalPrompts();
+
+export function unwrap<T>(value: T | symbol, locale: Locale = 'en'): T {
+  if (typeof value === 'symbol')
+    throw new CancelledError(createTranslator(locale)('prompt.cancelled'));
   return value;
 }
 
 export async function resolveChoices(
   snapshot: ProjectSnapshot,
   options: CliOptions,
-  ui: PromptAdapter = terminalPrompts,
+  ui: PromptAdapter = createTerminalPrompts(options.locale),
 ): Promise<ResolvedChoices> {
+  const t = createTranslator(options.locale);
+  const answer = <T>(value: T | symbol): T => unwrap(value, options.locale);
   if (snapshot.blockers.length)
     throw new VlintError(snapshot.blockers.join('\n'), 2);
   if (snapshot.unsupportedManager)
     throw new VlintError(
-      `Unsupported package manager: ${snapshot.unsupportedManager}. v1 supports npm and pnpm.`,
+      t('prompt.unsupportedManager', { manager: snapshot.unsupportedManager }),
       2,
     );
   let manager = options.packageManager ?? snapshot.packageManager;
   if (!manager && options.yes)
     throw new VlintError(
-      `Conflicting package-manager signals: ${snapshot.managerSignals.join(', ')}. Specify --package-manager npm or pnpm.`,
+      t('prompt.managerConflict', {
+        signals: snapshot.managerSignals.join(', '),
+      }),
       2,
     );
   if (!manager)
-    manager = unwrap(
+    manager = answer(
       await ui.select<PackageManager>(
-        'Choose the package manager for this project',
+        t('prompt.manager'),
         [
           { value: 'npm', label: 'npm' },
           { value: 'pnpm', label: 'pnpm' },
@@ -81,6 +104,7 @@ export async function resolveChoices(
       ),
     );
   const choices: ResolvedChoices = {
+    locale: options.locale ?? 'en',
     tools: [
       'eslint',
       'prettier',
@@ -99,38 +123,62 @@ export async function resolveChoices(
       throw new VlintError(snapshot.ambiguities.join('\n'), 2);
     return choices;
   }
-  choices.tools = unwrap(
-    await ui.multiselect<Tool>(
-      'Which tools should vlint configure?',
+  const categories = answer(
+    await ui.multiselect<SetupCategory>(
+      t('prompt.categories'),
       [
-        { value: 'eslint', label: 'ESLint' },
-        { value: 'prettier', label: 'Prettier' },
-        { value: 'lint-staged', label: 'lint-staged (check staged files)' },
-        {
-          value: 'husky',
-          label: 'Husky (pre-commit hook; includes lint-staged)',
-        },
+        { value: 'code-tools', label: t('prompt.codeTools') },
+        { value: 'ui-frameworks', label: t('prompt.uiFrameworks') },
       ],
-      choices.tools,
+      ['code-tools'],
     ),
   );
+  choices.tools = categories.includes('code-tools')
+    ? answer(
+        await ui.multiselect<Tool>(
+          t('prompt.tools'),
+          [
+            { value: 'eslint', label: 'ESLint' },
+            { value: 'prettier', label: 'Prettier' },
+            { value: 'lint-staged', label: t('prompt.lintStaged') },
+            {
+              value: 'husky',
+              label: t('prompt.husky'),
+            },
+          ],
+          choices.tools,
+        ),
+      )
+    : [];
+  if (categories.includes('ui-frameworks'))
+    choices.uiFrameworks = answer(
+      await ui.multiselect<UiFramework>(
+        t('prompt.uiPreview'),
+        [
+          { value: 'element-plus', label: t('prompt.elementPlus') },
+          { value: 'tailwind', label: t('prompt.tailwind') },
+        ],
+        [],
+        { required: false },
+      ),
+    );
   if (choices.tools.includes('husky') && !choices.tools.includes('lint-staged'))
     choices.tools.push('lint-staged');
   if (choices.tools.includes('eslint')) {
-    choices.framework = unwrap(
+    choices.framework = answer(
       await ui.select(
-        'Framework',
+        t('prompt.framework'),
         [
-          { value: 'none', label: 'Plain JavaScript / TypeScript' },
+          { value: 'none', label: t('prompt.plain') },
           { value: 'vue', label: 'Vue 3' },
           { value: 'react', label: 'React' },
         ],
         choices.framework,
       ),
     );
-    choices.language = unwrap(
+    choices.language = answer(
       await ui.select(
-        'Language',
+        t('prompt.language'),
         [
           { value: 'js', label: 'JavaScript' },
           { value: 'ts', label: 'TypeScript' },
@@ -138,13 +186,13 @@ export async function resolveChoices(
         choices.language,
       ),
     );
-    choices.runtime = unwrap(
+    choices.runtime = answer(
       await ui.select(
-        'Code runtime',
+        t('prompt.runtime'),
         [
           { value: 'node', label: 'Node.js' },
-          { value: 'browser', label: 'Browser' },
-          { value: 'both', label: 'Node.js and browser' },
+          { value: 'browser', label: t('prompt.browser') },
+          { value: 'both', label: t('prompt.both') },
         ],
         snapshot.previousChoices?.framework === choices.framework
           ? snapshot.previousChoices.runtime
@@ -160,14 +208,14 @@ export async function resolveChoices(
       (item) => item.tool === tool,
     );
     if (!conflict || !conflict.replaceable) continue;
-    choices.conflicts[tool] = unwrap(
+    choices.conflicts[tool] = answer(
       await ui.select<ConflictDecision>(
-        `${tool}: ${conflict.reasons.join('; ')}`,
+        t('prompt.conflict', { tool, reasons: conflict.reasons.join('; ') }),
         [
-          { value: 'keep', label: 'Keep existing content and skip this tool' },
+          { value: 'keep', label: t('prompt.keep') },
           {
             value: 'replace',
-            label: 'Back up and replace this tool’s conflicting content',
+            label: t('prompt.replace'),
           },
         ],
         'keep',
@@ -178,8 +226,18 @@ export async function resolveChoices(
 }
 
 export async function confirmPlan(
-  ui: PromptAdapter = terminalPrompts,
+  ui?: PromptAdapter,
+  locale: Locale = 'en',
 ): Promise<void> {
-  if (!unwrap(await ui.confirm('Apply these changes?', false)))
-    throw new CancelledError();
+  const t = createTranslator(locale);
+  if (
+    !unwrap(
+      await (ui ?? createTerminalPrompts(locale)).confirm(
+        t('prompt.apply'),
+        false,
+      ),
+      locale,
+    )
+  )
+    throw new CancelledError(t('prompt.cancelled'));
 }

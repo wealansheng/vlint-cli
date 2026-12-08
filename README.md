@@ -34,6 +34,28 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 
 无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
 
+交互时先多选接入类别，默认选中“代码工具”：
+
+- **代码工具**：选择 ESLint、Prettier、lint-staged、Husky，再继续现有的配置问询。
+- **UI 框架**：预览 Element Plus、Tailwind CSS 选项，默认不选，也可以留空。当前暂未实现 UI 框架接入，不安装对应依赖或生成配置。
+
+同时选择两类时依次询问代码工具、UI 框架，仅执行代码工具接入，并提示 UI 框架未接入。仅选择 UI 框架时，展示预览后结束，不写入文件或安装依赖。`--yes` 跳过分类问询，继续使用原有代码工具默认值；UI 选择不保存到项目中。
+
+## 命令行语言
+
+默认使用英文，可在任意目录设置当前用户的显示语言：
+
+```sh
+vlint language set zh
+vlint language set en
+```
+
+设置对后续命令及不同项目生效，覆盖交互问询、命令帮助、执行摘要、警告和 vlint 自有错误提示；第三方工具输出、系统原始报错和生成的项目配置保持原样。语言命令不要求项目或 Git 仓库，不执行项目接入。
+
+Windows 设置文件为 `%APPDATA%/vlint/config.json`，APPDATA 缺失时使用用户目录下的 `AppData/Roaming/vlint/config.json`；其他系统使用 `${XDG_CONFIG_HOME:-~/.config}/vlint/config.json`。普通命令只读取设置。设置损坏时警告并回退英文；显式保存遇到损坏文件或符号链接时拒绝覆盖，需先手动检查该文件。
+
+本地构建后可用 `node dist/cli.js language set zh` 或 `node dist/cli.js language set en` 验证。无效语言值返回退出码 `2`，保存失败返回 `1`。
+
 ## 首版支持范围
 
 - 独立的 JS/TS、Vue 3、React 项目，支持 ESM 和 CommonJS。
@@ -90,7 +112,7 @@ package.json 仅修改明确批准的字段，保留未知字段、已有依赖�
 
 ## 开发
 
-采用 TypeScript + ESM 和私有 workspace 分层，最终只发布根包。`core` 负责 Commander 入口和流程；`detect → prompts → generators → writers → install` 按职责分离；`shared` 定义契约，`utils` 提供底层能力。生成器是确定性的纯函数，不访问文件系统、终端、网络或进程。
+采用 TypeScript + ESM 和私有 workspace 分层，最终只发布根包。`core` 负责 Commander 入口和流程；`detect → prompts → generators → writers → install` 按职责分离；`shared` 定义契约，`utils` 提供底层能力，`i18n` 集中管理字典、纯翻译函数和独立的用户语言设置读写。生成器是确定性的纯函数，不访问文件系统、终端、网络或进程。
 
 构建由 Turborepo 调度和缓存，esbuild 将各层源码打包为 `dist/cli.js`。`pnpm build` 执行 Turbo 的根任务 `build:cli`；缓存包含所有内部层源码、构建脚本、版本清单和锁文件，命中时可恢复 `dist/`。内部层作为源码包参与构建，不独立发布。
 

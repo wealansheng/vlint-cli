@@ -1,4 +1,6 @@
 import { execa } from 'execa';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import { satisfies } from 'semver';
 import { inspectInstalledVersions } from '@vlint/utils';
 import { lstat } from 'node:fs/promises';
@@ -15,7 +17,9 @@ export async function installDependencies(
   request: InstallRequest,
   runner: InstallRunner = execa,
   inspect: typeof inspectInstalledVersions = inspectInstalledVersions,
+  locale: Locale = 'en',
 ): Promise<InstallResult> {
+  const t = createTranslator(locale);
   if (
     (!request.required || !request.requirements.length) &&
     !request.setupHusky
@@ -44,7 +48,9 @@ export async function installDependencies(
     if (invalid.length)
       return {
         status: 'failed',
-        error: `Installation finished but required dependencies are missing or incompatible: ${invalid.map((item) => item.name).join(', ')}. Check production/omit-dev settings.`,
+        error: t('install.invalidDependencies', {
+          names: invalid.map((item) => item.name).join(', '),
+        }),
         ...(request.setupHusky ? { setup: 'pending' as const } : {}),
       };
     const status = request.required ? 'installed' : 'skipped';
@@ -70,8 +76,7 @@ export async function installDependencies(
         return {
           status: 'failed',
           setup: 'pending',
-          error:
-            'Husky configuration was saved but the Git hook was not activated. Run node .husky/install.mjs after installing dependencies.',
+          error: t('install.hookNotActivated'),
         };
       }
       return { status, setup: 'activated' };

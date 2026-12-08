@@ -1,4 +1,5 @@
 import { intersects, minVersion, satisfies, validRange } from 'semver';
+import { createTranslator } from '@vlint/i18n';
 import { patchManifest } from '@vlint/utils';
 import type {
   ChangePlan,
@@ -81,6 +82,7 @@ function propose(
   tool: LintTool,
   prettier: boolean,
 ): ToolProposal {
+  const t = createTranslator(choices.locale);
   const files: Record<string, string> =
     tool === 'eslint'
       ? {
@@ -103,19 +105,25 @@ function propose(
   let replaceable = true;
   if (snapshot.inheritedConfigs[tool].length) {
     reasons.push(
-      `Inherited ${tool} configuration: ${snapshot.inheritedConfigs[tool].join(', ')}`,
+      t('generator.inherited', {
+        tool,
+        paths: snapshot.inheritedConfigs[tool].join(', '),
+      }),
     );
     replaceable = false;
   }
   if (tool === 'eslint' && snapshot.legacyEslint.length) {
     reasons.push(
-      `Legacy ESLint configuration is preserved; migration is not supported: ${snapshot.legacyEslint.join(', ')}`,
+      t('generator.legacyEslint', { paths: snapshot.legacyEslint.join(', ') }),
     );
     replaceable = false;
   }
   if (snapshot.configs[tool].length > 1) {
     reasons.push(
-      `Multiple ${tool} configuration sources: ${snapshot.configs[tool].join(', ')}`,
+      t('generator.multipleConfigs', {
+        tool,
+        paths: snapshot.configs[tool].join(', '),
+      }),
     );
     replaceable = false;
   }
@@ -124,7 +132,7 @@ function propose(
       !(path in files) ||
       snapshot.files[path]?.content !== files[path as keyof typeof files]
     )
-      reasons.push(`Existing configuration differs: ${path}`);
+      reasons.push(t('generator.configDiffers', { path }));
   }
   for (const [path, content] of Object.entries(files)) {
     const existing = snapshot.files[path]?.content;
@@ -132,19 +140,19 @@ function propose(
       existing !== null &&
       existing !== undefined &&
       existing !== content &&
-      !reasons.includes(`Existing configuration differs: ${path}`)
+      !reasons.includes(t('generator.configDiffers', { path }))
     )
-      reasons.push(`Existing configuration differs: ${path}`);
+      reasons.push(t('generator.configDiffers', { path }));
   }
   for (const [name, value] of Object.entries(SCRIPTS[tool])) {
     const existing = snapshot.manifest.scripts?.[name];
     if (existing !== undefined && existing !== value)
-      reasons.push(`Existing script differs: ${name}`);
+      reasons.push(t('generator.scriptDiffers', { name }));
   }
   if (tool === 'eslint' && choices.framework === 'vue') {
     const vueDeclarations = declarations(snapshot, 'vue');
     if (vueDeclarations.some((item) => !accepted(item.value, '>=3.0.0 <4'))) {
-      reasons.push('The Vue preset supports Vue 3 only.');
+      reasons.push(t('generator.vueVersion'));
       replaceable = false;
     }
   }
@@ -157,20 +165,27 @@ function propose(
     const supportedNode = ESLINT_NODE_RANGES[major];
     if (!satisfies(snapshot.nodeVersion, supportedNode)) {
       reasons.push(
-        `Current Node.js ${snapshot.nodeVersion} cannot run ESLint ${major}; supported ${supportedNode}. Use a compatible Node.js version and rerun vlint.`,
+        t('generator.nodeVersion', {
+          node: snapshot.nodeVersion,
+          major,
+          supported: supportedNode,
+        }),
       );
       replaceable = false;
     }
     const projectNode = snapshot.manifest.engines?.node;
     if (projectNode) {
       if (validRange(projectNode) && !intersects(projectNode, '>=20')) {
-        reasons.push(
-          `Project engines.node (${projectNode}) excludes Node.js >=20, which vlint requires.`,
-        );
+        reasons.push(t('generator.excludedNode', { range: projectNode }));
         replaceable = false;
       } else if (!accepted(projectNode, supportedNode)) {
         warnings.push(
-          `Project engines.node (${projectNode}) is broader than ESLint ${major}'s tooling requirement (${supportedNode}). Configuration uses current Node.js ${snapshot.nodeVersion}; run ESLint on a compatible development/CI runtime. The project engines field is preserved.`,
+          t('generator.broadNode', {
+            range: projectNode,
+            major,
+            supported: supportedNode,
+            node: snapshot.nodeVersion,
+          }),
         );
       }
     }
@@ -179,7 +194,13 @@ function propose(
     const existing = declarations(snapshot, dependency.name);
     if (existing.some((item) => !accepted(item.value, dependency.supported))) {
       reasons.push(
-        `Incompatible dependency ${dependency.name}: ${existing.map((item) => `${item.section}=${item.value}`).join(', ')}; supported ${dependency.supported}`,
+        t('generator.incompatible', {
+          name: dependency.name,
+          declarations: existing
+            .map((item) => `${item.section}=${item.value}`)
+            .join(', '),
+          supported: dependency.supported,
+        }),
       );
       replaceable = false;
     }
@@ -187,9 +208,7 @@ function propose(
       existing.some((item) => item.section === 'optionalDependencies') ||
       existing.length > 1
     ) {
-      reasons.push(
-        `Ambiguous or optional-only dependency declaration: ${dependency.name}`,
-      );
+      reasons.push(t('generator.ambiguous', { name: dependency.name }));
       replaceable = false;
     }
   }

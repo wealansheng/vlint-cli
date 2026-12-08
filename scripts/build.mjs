@@ -12,14 +12,14 @@ await build({
     {
       name: 'private-layers',
       setup(builder) {
-        builder.onResolve({ filter: /^@vlint\// }, (args) => ({
-          path: fileURLToPath(
-            new URL(
-              `../packages/${args.path.slice(7)}/src/index.ts`,
-              import.meta.url,
+        builder.onResolve({ filter: /^@vlint\// }, (args) => {
+          const [name, entry = 'index'] = args.path.slice(7).split('/');
+          return {
+            path: fileURLToPath(
+              new URL(`../packages/${name}/src/${entry}.ts`, import.meta.url),
             ),
-          ),
-        }));
+          };
+        });
       },
     },
   ],

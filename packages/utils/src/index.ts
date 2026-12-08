@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { createTranslator } from '@vlint/i18n';
+import type { Locale } from '@vlint/i18n';
 import * as fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -10,14 +12,19 @@ export function hash(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
-export function containedPath(root: string, path: string): string {
+export function containedPath(
+  root: string,
+  path: string,
+  locale: Locale = 'en',
+): string {
+  const t = createTranslator(locale);
   if (isAbsolute(path) || path.split(/[\\/]/).includes('..')) {
-    throw new VlintError(`Unsafe relative path: ${path}`);
+    throw new VlintError(t('utils.unsafePath', { path }));
   }
   const absolute = resolve(root, path);
   const rel = relative(root, absolute);
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new VlintError(`Path escapes the target project: ${path}`);
+    throw new VlintError(t('utils.escapedPath', { path }));
   }
   return absolute;
 }

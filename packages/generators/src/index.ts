@@ -1,4 +1,4 @@
-import { intersects, minVersion, satisfies, subset, validRange } from 'semver';
+import { intersects, minVersion, satisfies, validRange } from 'semver';
 import { patchManifest } from '@vlint/utils';
 import type {
   ChangePlan,
@@ -8,9 +8,12 @@ import type {
   ProjectSnapshot,
   ResolvedChoices,
   Tool,
+  LintTool,
 } from '@vlint/shared';
 import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
+import { accepted, declarations } from './compatibility.js';
+import { addIntegrations } from './integrations.js';
 
 export { CATALOG } from './catalog.js';
 
@@ -21,34 +24,6 @@ const SCRIPTS = {
     'format:check': 'prettier . --check',
   },
 } as const;
-
-function declarations(
-  snapshot: ProjectSnapshot,
-  name: string,
-): Array<{ section: string; value: string }> {
-  return (
-    [
-      'dependencies',
-      'devDependencies',
-      'peerDependencies',
-      'optionalDependencies',
-    ] as const
-  ).flatMap((section) =>
-    snapshot.manifest[section]?.[name] === undefined
-      ? []
-      : [{ section, value: snapshot.manifest[section]![name]! }],
-  );
-}
-
-function accepted(range: string, supported: string): boolean {
-  try {
-    return (
-      !!validRange(range) && subset(range, supported) && !!minVersion(range)
-    );
-  } catch {
-    return false;
-  }
-}
 
 function dependenciesFor(
   snapshot: ProjectSnapshot,
@@ -103,7 +78,7 @@ interface ToolProposal {
 function propose(
   snapshot: ProjectSnapshot,
   choices: ResolvedChoices,
-  tool: Tool,
+  tool: LintTool,
   prettier: boolean,
 ): ToolProposal {
   const files: Record<string, string> =
@@ -321,6 +296,7 @@ export function generatePlan(
         plan.install.required = true;
     }
   }
+  addIntegrations(plan, snapshot, choices);
   const packageFile = snapshot.files['package.json']!;
   const after = patchManifest(packageFile.content!, plan.manifestPatches);
   if (after !== packageFile.content) {

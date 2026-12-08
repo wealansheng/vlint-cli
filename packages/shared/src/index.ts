@@ -1,4 +1,5 @@
-export type Tool = 'eslint' | 'prettier';
+export type LintTool = 'eslint' | 'prettier';
+export type Tool = LintTool | 'lint-staged' | 'husky';
 export type PackageManager = 'npm' | 'pnpm';
 export type Framework = 'none' | 'vue' | 'react';
 export type Language = 'js' | 'ts';
@@ -45,6 +46,13 @@ export interface ProjectSnapshot {
   inheritedConfigs: Record<Tool, string[]>;
   legacyEslint: string[];
   installed: Record<string, string>;
+  git?: {
+    isRoot: boolean;
+    hooksPath: string | null;
+    nativeHooks: string[];
+    bootstrapExists: boolean;
+    issue?: string;
+  };
 }
 
 export interface CliOptions {
@@ -53,6 +61,8 @@ export interface CliOptions {
   yes: boolean;
   install: boolean;
   packageManager?: PackageManager;
+  lintStaged?: boolean;
+  husky?: boolean;
 }
 
 export interface ResolvedChoices {
@@ -99,6 +109,7 @@ export interface InstallRequest {
   args: ['install'];
   required: boolean;
   requirements: DependencyRequirement[];
+  setupHusky?: boolean;
 }
 
 export interface ChangePlan {
@@ -122,6 +133,7 @@ export interface WriteResult {
 export interface InstallResult {
   status: 'installed' | 'skipped' | 'failed';
   error?: string;
+  setup?: 'activated' | 'pending';
 }
 
 export class VlintError extends Error {

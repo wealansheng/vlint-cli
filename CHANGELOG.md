@@ -1,5 +1,15 @@
 # vlint-cli
 
+## 1.1.0
+
+### Minor Changes
+
+- 支持向目标项目按需接入 lint-staged 和 Husky，新增 --lint-staged、--husky 参数及交互选项。保留已有 prepare 脚本，安全处理已有配置、自定义 Git hooks 路径与原生钩子，支持 dry-run、跳过安装、延迟激活及幂等重复执行。
+
+### Patch Changes
+
+- add support lint-staged and husky
+
 ## 1.0.1
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 {
   "name": "vlint-cli",
-  "version": "1.0.1",
-  "description": "Safely introduce ESLint and Prettier into an existing project",
+  "version": "1.1.0",
+  "description": "Safely introduce ESLint, Prettier and optional Git hooks into an existing project",
   "bin": {
     "vlint": "dist/cli.js"
   },

@@ -1,6 +1,8 @@
 import { execa } from 'execa';
 import { satisfies } from 'semver';
 import { inspectInstalledVersions } from '@vlint/utils';
+import { lstat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import type { InstallRequest, InstallResult } from '@vlint/shared';
 
 export type InstallRunner = (
@@ -14,14 +16,19 @@ export async function installDependencies(
   runner: InstallRunner = execa,
   inspect: typeof inspectInstalledVersions = inspectInstalledVersions,
 ): Promise<InstallResult> {
-  if (!request.required || !request.requirements.length)
+  if (
+    (!request.required || !request.requirements.length) &&
+    !request.setupHusky
+  )
     return { status: 'skipped' };
   try {
     // execa handles Windows command shims; user-provided shell strings are never evaluated.
-    await runner(request.command, request.args, {
-      cwd: request.cwd,
-      stdio: 'inherit',
-    });
+    if (request.required) {
+      await runner(request.command, request.args, {
+        cwd: request.cwd,
+        stdio: 'inherit',
+      });
+    }
     const versions = await inspect(
       request.cwd,
       request.requirements.map((dependency) => dependency.name),
@@ -38,11 +45,42 @@ export async function installDependencies(
       return {
         status: 'failed',
         error: `Installation finished but required dependencies are missing or incompatible: ${invalid.map((item) => item.name).join(', ')}. Check production/omit-dev settings.`,
+        ...(request.setupHusky ? { setup: 'pending' as const } : {}),
       };
-    return { status: 'installed' };
+    const status = request.required ? 'installed' : 'skipped';
+    if (request.setupHusky) {
+      if (
+        process.env.HUSKY === '0' ||
+        process.env.NODE_ENV === 'production' ||
+        ['true', '1'].includes(process.env.CI ?? '')
+      )
+        return { status, setup: 'pending' };
+      await runner(process.execPath, ['.husky/install.mjs'], {
+        cwd: request.cwd,
+        stdio: 'inherit',
+      });
+      const hooks = await execa('git', ['config', '--get', 'core.hooksPath'], {
+        cwd: request.cwd,
+      });
+      if (
+        resolve(request.cwd, hooks.stdout.trim()) !==
+          resolve(request.cwd, '.husky/_') ||
+        !(await lstat(join(request.cwd, '.husky/_/pre-commit'))).isFile()
+      ) {
+        return {
+          status: 'failed',
+          setup: 'pending',
+          error:
+            'Husky configuration was saved but the Git hook was not activated. Run node .husky/install.mjs after installing dependencies.',
+        };
+      }
+      return { status, setup: 'activated' };
+    }
+    return { status };
   } catch (error) {
     return {
       status: 'failed',
+      ...(request.setupHusky ? { setup: 'pending' as const } : {}),
       error: error instanceof Error ? error.message : String(error),
     };
   }

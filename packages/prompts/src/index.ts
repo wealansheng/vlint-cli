@@ -81,7 +81,12 @@ export async function resolveChoices(
       ),
     );
   const choices: ResolvedChoices = {
-    tools: ['eslint', 'prettier'],
+    tools: [
+      'eslint',
+      'prettier',
+      ...(options.lintStaged || options.husky ? ['lint-staged' as const] : []),
+      ...(options.husky ? ['husky' as const] : []),
+    ],
     framework: snapshot.framework,
     language: snapshot.language,
     runtime: snapshot.runtime,
@@ -100,10 +105,17 @@ export async function resolveChoices(
       [
         { value: 'eslint', label: 'ESLint' },
         { value: 'prettier', label: 'Prettier' },
+        { value: 'lint-staged', label: 'lint-staged (check staged files)' },
+        {
+          value: 'husky',
+          label: 'Husky (pre-commit hook; includes lint-staged)',
+        },
       ],
       choices.tools,
     ),
   );
+  if (choices.tools.includes('husky') && !choices.tools.includes('lint-staged'))
+    choices.tools.push('lint-staged');
   if (choices.tools.includes('eslint')) {
     choices.framework = unwrap(
       await ui.select(
@@ -143,7 +155,7 @@ export async function resolveChoices(
     );
   }
   // Decisions are made in the same dependency order as the generator.
-  for (const tool of ['prettier', 'eslint'] as const) {
+  for (const tool of ['prettier', 'eslint', 'lint-staged', 'husky'] as const) {
     const conflict = generatePlan(snapshot, choices).conflicts.find(
       (item) => item.tool === tool,
     );

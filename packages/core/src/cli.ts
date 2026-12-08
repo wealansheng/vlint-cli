@@ -7,7 +7,7 @@ import packageJson from '../../../package.json' with { type: 'json' };
 const program = new Command()
   .name('vlint')
   .description(
-    'Safely introduce ESLint and Prettier into an independent project',
+    'Safely introduce lint tooling and optional Git hooks into a project',
   )
   .version(packageJson.version)
   .option(
@@ -18,6 +18,8 @@ const program = new Command()
   .option('--dry-run', 'preview changes without writing or installing', false)
   .option('-y, --yes', 'use safe defaults; preserve conflicting tools', false)
   .option('--no-install', 'write configuration without installing dependencies')
+  .option('--lint-staged', 'configure staged-file linting', false)
+  .option('--husky', 'configure Husky pre-commit hooks and lint-staged', false)
   .addOption(
     new Option(
       '--package-manager <manager>',

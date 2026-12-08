@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseAllDocuments } from 'yaml';
 import { hash, inspectInstalledVersions } from '@vlint/utils';
 import { VlintError } from '@vlint/shared';
+import { inspectGit } from './git.js';
 import type {
   FileSnapshot,
   PackageJson,
@@ -41,6 +42,34 @@ export const PRETTIER_CONFIGS = [
     (ext) => `prettier.config.${ext}`,
   ),
 ];
+export const STAGED_CONFIGS = [
+  'lint-staged.config.js',
+  'lint-staged.config.mjs',
+  'lint-staged.config.cjs',
+  'lint-staged.config.ts',
+  'lint-staged.config.mts',
+  'lint-staged.config.cts',
+  '.lintstagedrc',
+  '.lintstagedrc.json',
+  '.lintstagedrc.yaml',
+  '.lintstagedrc.yml',
+  '.lintstagedrc.js',
+  '.lintstagedrc.cjs',
+  '.lintstagedrc.mjs',
+  '.lintstagedrc.ts',
+  '.lintstagedrc.mts',
+  '.lintstagedrc.cts',
+];
+const LEGACY_HUSKY_CONFIGS = [
+  '.huskyrc',
+  '.huskyrc.json',
+  '.huskyrc.js',
+  '.huskyrc.cjs',
+  '.huskyrc.yml',
+  '.huskyrc.yaml',
+  'husky.config.js',
+  'husky.config.cjs',
+];
 const LOCKS = [
   'package-lock.json',
   'npm-shrinkwrap.json',
@@ -54,6 +83,12 @@ const CANDIDATES = [
   ...ESLINT_CONFIGS,
   ...LEGACY_CONFIGS,
   ...PRETTIER_CONFIGS,
+  ...STAGED_CONFIGS,
+  ...LEGACY_HUSKY_CONFIGS,
+  'scripts/vlint-staged.mjs',
+  '.husky/pre-commit',
+  '.husky/install.mjs',
+  '.husky/.gitignore',
   '.prettierignore',
   'tsconfig.json',
   'pnpm-workspace.yaml',
@@ -142,7 +177,10 @@ export async function detectProject(
     CANDIDATES.map((name) => snapshotFile(join(root, name), io)),
   );
   const files = Object.fromEntries(
-    local.map((file) => [relative(root, file.path), file]),
+    local.map((file) => [
+      relative(root, file.path).replaceAll('\\', '/'),
+      file,
+    ]),
   );
   const packageFile = files['package.json']!;
   if (packageFile.content === null)
@@ -154,7 +192,12 @@ export async function detectProject(
   const guards = [...local];
   const blockers: string[] = [];
   const warnings: string[] = [];
-  const inheritedConfigs: Record<Tool, string[]> = { eslint: [], prettier: [] };
+  const inheritedConfigs: Record<Tool, string[]> = {
+    eslint: [],
+    prettier: [],
+    'lint-staged': [],
+    husky: [],
+  };
   let directory = root;
   while (true) {
     let parentManifest = manifest;
@@ -166,6 +209,7 @@ export async function detectProject(
           ...ESLINT_CONFIGS,
           ...LEGACY_CONFIGS,
           ...PRETTIER_CONFIGS,
+          ...STAGED_CONFIGS,
           '.prettierignore',
         ].map((name) => snapshotFile(join(directory, name), io)),
       );
@@ -189,11 +233,17 @@ export async function detectProject(
           basename === '.prettierignore'
         )
           inheritedConfigs.prettier.push(file.path);
+        if (STAGED_CONFIGS.includes(basename))
+          inheritedConfigs['lint-staged'].push(file.path);
       }
       if (parentManifest.eslintConfig !== undefined)
         inheritedConfigs.eslint.push(`${directory}/package.json#eslintConfig`);
       if (parentManifest.prettier !== undefined)
         inheritedConfigs.prettier.push(`${directory}/package.json#prettier`);
+      if (parentManifest['lint-staged'] !== undefined)
+        inheritedConfigs['lint-staged'].push(
+          `${directory}/package.json#lint-staged`,
+        );
     }
     const workspaceFile = guards.find(
       (file) => file.path === join(directory, 'pnpm-workspace.yaml'),
@@ -255,9 +305,20 @@ export async function detectProject(
   const configs: Record<Tool, string[]> = {
     eslint: ESLINT_CONFIGS.filter((name) => files[name]!.content !== null),
     prettier: PRETTIER_CONFIGS.filter((name) => files[name]!.content !== null),
+    'lint-staged': STAGED_CONFIGS.filter(
+      (name) => files[name]!.content !== null,
+    ),
+    husky: ['.husky/pre-commit', '.husky/install.mjs']
+      .filter((name) => files[name]!.content !== null)
+      .concat(
+        LEGACY_HUSKY_CONFIGS.filter((name) => files[name]!.content !== null),
+      ),
   };
   if (manifest.prettier !== undefined)
     configs.prettier.push('package.json#prettier');
+  if (manifest['lint-staged'] !== undefined)
+    configs['lint-staged'].push('package.json#lint-staged');
+  if (manifest.husky !== undefined) configs.husky.push('package.json#husky');
   const legacyEslint = LEGACY_CONFIGS.filter(
     (name) => files[name]!.content !== null,
   );
@@ -305,6 +366,8 @@ export async function detectProject(
       'globals',
       'prettier',
       'eslint-config-prettier',
+      'lint-staged',
+      'husky',
     ],
     io,
   );
@@ -356,5 +419,6 @@ export async function detectProject(
     inheritedConfigs,
     legacyEslint,
     installed,
+    git: await inspectGit(root),
   };
 }

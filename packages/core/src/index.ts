@@ -59,6 +59,8 @@ export function renderPlan(plan: ChangePlan): string {
       : 'Dependencies already satisfied; no installation needed.',
   );
   if (!plan.files.length) lines.push('No file changes.');
+  if (plan.install.setupHusky)
+    lines.push(`Hook setup command: node .husky/install.mjs (in ${plan.root})`);
   return lines.join('\n');
 }
 
@@ -97,7 +99,8 @@ export async function run(
   }
   if (
     !options.yes &&
-    (plan.files.length || (options.install && plan.install.required))
+    (plan.files.length ||
+      (options.install && (plan.install.required || plan.install.setupHusky)))
   )
     await adapters.confirm();
   const write = await adapters.write(plan);
@@ -117,6 +120,16 @@ export async function run(
     adapters.log(
       `Completed: ${plan.activeTools.join(', ') || 'no tools changed'}; ${write.changed.length} file(s) changed; installation ${installation.status}.`,
     );
+  }
+  if (
+    plan.install.setupHusky &&
+    (!options.install || installation.setup === 'pending')
+  ) {
+    adapters.log(
+      `Husky hooks are pending activation. After installing dependencies, run in ${plan.root}: node .husky/install.mjs`,
+    );
+  } else if (installation.setup === 'activated') {
+    adapters.log('Husky pre-commit hook activated.');
   }
   return {
     exitCode:

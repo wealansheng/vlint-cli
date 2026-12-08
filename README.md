@@ -1,6 +1,6 @@
 # vlint-cli
 
-将 ESLint 和 Prettier 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖。日常检查由生成的 npm scripts 完成。
+将 ESLint、Prettier 以及可选的 lint-staged、Husky 安全引入现有项目的一次性脚手架。vlint 检测项目、询问选项、预览变更、备份并写入配置，最后安装依赖并激活选择的 Git 钩子。日常检查由生成的 npm scripts 或提交钩子完成。
 
 ## 使用
 
@@ -10,6 +10,8 @@
 vlint --cwd ./my-project
 vlint --cwd ./my-project --yes --dry-run
 vlint --cwd ./my-project --yes --no-install
+vlint --cwd ./my-project --yes --lint-staged
+vlint --cwd ./my-project --yes --husky
 ```
 
 本仓库可直接运行构建产物：
@@ -26,6 +28,8 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 | `--dry-run`                   | 预览文件差异、依赖和安装命令，不写入、不备份、不安装           |
 | `-y, --yes`                   | 使用安全默认值；保留冲突内容并跳过关联工具                     |
 | `--no-install`                | 写入配置和依赖声明，输出后续安装命令                           |
+| `--lint-staged`               | 配置暂存文件检查；不安装 Git 提交钩子                          |
+| `--husky`                     | 配置并激活 Husky pre-commit，同时启用 lint-staged              |
 | `--package-manager npm\|pnpm` | 显式解决 npm/pnpm 检测歧义                                     |
 
 无交互终端必须传入 `--yes`。`--dry-run --yes` 适用于 CI 预览；仅传 `--dry-run` 时仍会询问选项，但不询问是否写入。实际写入前会展示变更并确认。
@@ -44,7 +48,17 @@ React 插件当前不接受 ESLint 10，因此已有 ESLint 10 的 React 项目�
 
 生成的 ESLint 和 Prettier 配置默认忽略 `test/`、`tests/`、`__tests__/`、`e2e/` 目录，以及 `*.test.*`、`*.spec.*`、`*.e2e-spec.*` 文件；不修改这些测试文件。
 
-首版拒绝 workspace 根及其子项目、Yarn/Bun、Next/Nuxt 专用项目；不迁移 eslintrc，不安装提交钩子，不运行 lint 或格式化业务代码。
+首版拒绝 workspace 根及其子项目、Yarn/Bun、Next/Nuxt 专用项目；不迁移 eslintrc，初始化期间不运行 lint 或格式化业务代码。
+
+## 暂存检查与提交钩子
+
+默认仍只配置 ESLint 和 Prettier。交互时可勾选 lint-staged、Husky；非交互时使用 `--lint-staged` 或 `--husky`，其中 `--husky` 自动包含 lint-staged。
+
+lint-staged 会生成 `lint-staged.config.mjs`、`scripts/vlint-staged.mjs` 和 `lint:staged` script，只为本次成功配置或已有可识别的兼容工具添加任务。运行器过滤测试文件后，通过 Node 及已安装包的 bin 元数据启动 ESLint/Prettier，支持 Windows 和含空格路径，不依赖包管理器 shim。Node.js 20.17+ 默认使用 lint-staged 16，较早的 Node 20 使用 lint-staged 15；已有受支持的主版本会保留。
+
+Husky 还会生成 `.husky/pre-commit`、`.husky/install.mjs` 与 bootstrap 忽略规则。已有 `prepare` 脚本会保留，并在成功后执行 `node .husky/install.mjs`，重复执行不会重复追加。目标必须位于 Git 仓库根目录；vlint 不自动执行 git init，不覆盖自定义 core.hooksPath，也不会替换原生 Git hooks 目录中的已有文件。
+
+`--dry-run` 仅做只读检测和预览，不修改 Git 配置；`--no-install` 写入配置后保留钩子为待激活状态。安装完成后可执行 `node .husky/install.mjs` 激活。`HUSKY=0`、CI 或 production 环境会跳过自动激活并明确提示，恢复正常环境后可再次运行 vlint。已有配置冲突默认保留，交互确认后才会备份替换；lint-staged 无法安全配置时，Husky 也会一起跳过。
 
 生成的 scripts：
 

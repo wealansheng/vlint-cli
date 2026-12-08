@@ -251,6 +251,76 @@ try {
   assert.match(pnpmRepeated.stdout, /installation skipped/);
   assert.deepEqual(await contents(pnpmRoot), pnpmBefore);
   console.log('PASS packed CLI: pnpm');
+
+  // Exercise scaffolding rather than this repository's own development hook.
+  const hookEnv = {
+    CI: '',
+    HUSKY: '1',
+    NODE_ENV: '',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+    npm_config_cache: cache,
+  };
+  const hookGit = (args, extra = {}) =>
+    execute('git', args, pnpmRoot, { env: hookEnv, ...extra });
+  await writeFile(join(pnpmRoot, '.gitignore'), 'node_modules/\n.vlint/\n');
+  await hookGit(['init']);
+  await hookGit(['config', 'user.name', 'Scaffold smoke']);
+  await hookGit(['config', 'user.email', 'scaffold-smoke@example.invalid']);
+  await hookGit(['config', 'core.autocrlf', 'false']);
+  await execute(
+    process.execPath,
+    [cli, '--cwd', pnpmRoot, '--yes', '--husky'],
+    temporary,
+    { env: hookEnv },
+  );
+  assert.equal(
+    (await hookGit(['config', '--get', 'core.hooksPath'])).stdout,
+    '.husky/_',
+  );
+  const hooked = await contents(pnpmRoot);
+  const repeatHooks = await execute(
+    process.execPath,
+    [cli, '--cwd', pnpmRoot, '--yes', '--husky'],
+    temporary,
+    { env: hookEnv },
+  );
+  assert.match(repeatHooks.stdout, /0 file\(s\) changed; installation skipped/);
+  assert.deepEqual(await contents(pnpmRoot), hooked);
+  await hookGit(['add', '.']);
+  await hookGit(['commit', '-m', 'scaffold baseline'], {
+    env: { ...hookEnv, HUSKY: '0' },
+  });
+  await mkdir(join(pnpmRoot, 'src files'));
+  await mkdir(join(pnpmRoot, 'test'));
+  await writeFile(join(pnpmRoot, 'src files/staged.js'), 'const unused = 1;\n');
+  await writeFile(
+    join(pnpmRoot, 'test/ignored.spec.js'),
+    'intentionally invalid syntax !!!\n',
+  );
+  await hookGit(['add', 'src files/staged.js', 'test/ignored.spec.js']);
+  const rejected = await hookGit(['commit', '-m', 'reject lint errors'], {
+    reject: false,
+  });
+  assert.notEqual(rejected.exitCode, 0);
+  assert.match(rejected.stdout + rejected.stderr, /no-unused-vars/);
+  await writeFile(
+    join(pnpmRoot, 'src files/staged.js'),
+    'module.exports={message:"hello"}\n',
+  );
+  await hookGit(['add', 'src files/staged.js']);
+  await hookGit(['commit', '-m', 'commit formatted application code']);
+  assert.equal(
+    (await hookGit(['show', 'HEAD:src files/staged.js'])).stdout,
+    'module.exports = { message: "hello" };',
+  );
+  assert.equal(
+    (await hookGit(['show', 'HEAD:test/ignored.spec.js'])).stdout,
+    'intentionally invalid syntax !!!',
+  );
+  console.log(
+    'PASS packed CLI: generated lint-staged/Husky installation, repeat, commit and test-file ignores',
+  );
   console.log('All packed CLI smoke checks passed.');
 } catch (error) {
   console.error(error);

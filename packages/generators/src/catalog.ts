@@ -20,6 +20,9 @@ export const CATALOG = {
   hooks: ['7.1.1', '>=7.1.1 <8'],
   prettier: ['3.10.2', '>=3.0.0 <4'],
   prettierCompat: ['10.1.9', '>=10.1.9 <11'],
+  lintStaged15: ['15.5.2', '>=15.5.2 <16'],
+  lintStaged16: ['16.4.0', '>=16.4.0 <17'],
+  husky: ['9.1.7', '>=9.1.7 <10'],
 } as const;
 
 export function requirement(

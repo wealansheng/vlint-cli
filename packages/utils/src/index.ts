@@ -17,6 +17,7 @@ export {
   configurePostcss,
   isAutoprefixerOnly,
   inspectViteCss,
+  inspectStylelintConfig,
 } from './style-source.js';
 
 export {

@@ -8,7 +8,7 @@ import type {
   ResolvedChoices,
 } from '@vlint/shared';
 import { accepted, declarations } from './compatibility.js';
-import { existingStylelint } from './styles.js';
+import { reusableStylelint } from './existing-stylelint.js';
 import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import {
   HUSKY_COMMAND,
@@ -166,8 +166,19 @@ export function addIntegrations(
       declarations(snapshot, 'prettier').some((item) =>
         accepted(item.value, '>=3 <4'),
       ));
-  const stylelint =
-    plan.activeTools.includes('stylelint') || existingStylelint(snapshot);
+  const existingStylelint = plan.conflicts.some(
+    (item) => item.tool === 'stylelint' && !item.replaceable,
+  )
+    ? null
+    : reusableStylelint(snapshot, choices.locale);
+  const stylelintActive = plan.activeTools.includes('stylelint');
+  const stylelint = stylelintActive || !!existingStylelint;
+  if (
+    !stylelint &&
+    snapshot.configs.stylelint.length &&
+    !choices.tools.includes('stylelint')
+  )
+    plan.warnings.push(t('integration.stylelintUnavailable'));
   const dialects = new Set(snapshot.styles?.dialects ?? ['css']);
   if (
     choices.tools.includes('sass') ||
@@ -179,6 +190,9 @@ export function addIntegrations(
   }
   if (choices.tools.includes('less') || declarations(snapshot, 'less').length)
     dialects.add('less');
+  const styleDialects = stylelintActive
+    ? [...dialects]
+    : (existingStylelint?.dialects ?? []);
   const stagedDeclaration = declarations(snapshot, 'lint-staged')[0]?.value;
   const stagedMajor =
     stagedDeclaration && validRange(stagedDeclaration)
@@ -195,13 +209,17 @@ export function addIntegrations(
   const staged = applyIntegration(plan, snapshot, choices, {
     tool: 'lint-staged',
     files: {
-      'lint-staged.config.mjs': stagedConfig(eslint, prettier, stylelint, [
-        ...dialects,
-      ]),
+      'lint-staged.config.mjs': stagedConfig(
+        eslint,
+        prettier,
+        stylelint,
+        styleDialects,
+      ),
       'scripts/vlint-staged.mjs': STAGED_RUNNER,
     },
     scripts: { 'lint:staged': STAGED_COMMAND },
     dependencies: [
+      ...(!stylelintActive ? (existingStylelint?.requirements ?? []) : []),
       requirement(
         'lint-staged',
         use15 ? 'lintStaged15' : 'lintStaged16',

@@ -2,7 +2,13 @@ import * as clack from '@clack/prompts';
 import { createTranslator } from '@vlint/i18n';
 import type { Locale } from '@vlint/i18n';
 import { generatePlan } from '@vlint/generators';
-import { CancelledError, VlintError } from '@vlint/shared';
+import {
+  CancelledError,
+  VlintError,
+  initialIntegrations,
+  INTEGRATION_ORDER,
+  INTEGRATIONS,
+} from '@vlint/shared';
 import type {
   CliOptions,
   ConflictDecision,
@@ -105,20 +111,7 @@ export async function resolveChoices(
     );
   const choices: ResolvedChoices = {
     locale: options.locale ?? 'en',
-    tools: [
-      'eslint',
-      'prettier',
-      ...(options.lintStaged || options.husky ? ['lint-staged' as const] : []),
-      ...(options.husky ? ['husky' as const] : []),
-      ...(options.stylelint ? ['stylelint' as const] : []),
-      ...(options.postcss ? ['postcss' as const] : []),
-      ...(options.sass ? ['sass' as const] : []),
-      ...(options.less ? ['less' as const] : []),
-    ],
-    uiFrameworks: [
-      ...(options.elementPlus ? ['element-plus' as const] : []),
-      ...(options.tailwind ? ['tailwind' as const] : []),
-    ],
+    ...initialIntegrations(options),
     framework: snapshot.framework,
     language: snapshot.language,
     runtime: snapshot.runtime,
@@ -147,19 +140,12 @@ export async function resolveChoices(
     ? answer(
         await ui.multiselect<Tool>(
           t('prompt.tools'),
-          [
-            { value: 'eslint', label: 'ESLint' },
-            { value: 'prettier', label: 'Prettier' },
-            { value: 'stylelint', label: t('prompt.stylelint') },
-            { value: 'postcss', label: t('prompt.postcss') },
-            { value: 'sass', label: t('prompt.sass') },
-            { value: 'less', label: t('prompt.less') },
-            { value: 'lint-staged', label: t('prompt.lintStaged') },
-            {
-              value: 'husky',
-              label: t('prompt.husky'),
-            },
-          ],
+          INTEGRATIONS.filter((item) => item.category === 'code')
+            .sort((a, b) => a.presentation - b.presentation)
+            .map((item) => ({
+              value: item.id,
+              label: 'prompt' in item ? t(item.prompt) : item.label,
+            })),
           choices.tools,
         ),
       )
@@ -168,10 +154,10 @@ export async function resolveChoices(
     choices.uiFrameworks = answer(
       await ui.multiselect<UiFramework>(
         t('prompt.uiTools'),
-        [
-          { value: 'element-plus', label: t('prompt.elementPlus') },
-          { value: 'tailwind', label: t('prompt.tailwind') },
-        ],
+        INTEGRATIONS.filter((item) => item.category === 'ui').map((item) => ({
+          value: item.id,
+          label: t(item.prompt),
+        })),
         choices.uiFrameworks ?? [],
         { required: false },
       ),
@@ -218,18 +204,7 @@ export async function resolveChoices(
     );
   }
   // Decisions are made in the same dependency order as the generator.
-  for (const tool of [
-    'element-plus',
-    'tailwind',
-    'postcss',
-    'sass',
-    'less',
-    'stylelint',
-    'prettier',
-    'eslint',
-    'lint-staged',
-    'husky',
-  ] as const) {
+  for (const tool of INTEGRATION_ORDER) {
     const conflict = generatePlan(snapshot, choices).conflicts.find(
       (item) => item.tool === tool,
     );

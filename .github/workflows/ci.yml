@@ -27,3 +27,33 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test:smoke
+  runtime-compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        runtime: [20.0.0, 20.19.0, 22.22.3]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.runtime }}
+      - id: runtime
+        shell: bash
+        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "executable=" + process.execPath + "\n")'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - shell: bash
+        env:
+          VLINT_RUNTIME: ${{ steps.runtime.outputs.executable }}
+        run: node scripts/smoke-runtime.mjs "$VLINT_RUNTIME"

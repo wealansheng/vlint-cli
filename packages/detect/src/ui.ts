@@ -11,6 +11,7 @@ import {
   UI_PATHS,
 } from '@vlint/utils';
 import type { FileSnapshot, PackageJson, UiSnapshot } from '@vlint/shared';
+import { POSTCSS_CONFIGS } from '@vlint/shared';
 
 type UiIO = Pick<typeof fs, 'lstat' | 'readFile'>;
 export const UI_PACKAGES = [
@@ -26,16 +27,6 @@ export const UI_PACKAGES = [
 const VITE_CONFIGS = ['js', 'mjs', 'ts', 'mts', 'cjs', 'cts'].map(
   (extension) => `vite.config.${extension}`,
 );
-const POSTCSS_CONFIGS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts', 'json']
-  .map((extension) => `postcss.config.${extension}`)
-  .concat([
-    '.postcssrc',
-    '.postcssrc.json',
-    '.postcssrc.yaml',
-    '.postcssrc.yml',
-    '.postcssrc.js',
-    '.postcssrc.cjs',
-  ]);
 const TAILWIND_CONFIGS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map(
   (extension) => `tailwind.config.${extension}`,
 );
@@ -52,6 +43,7 @@ export async function detectUi(
   const t = createTranslator(locale);
   const ui: UiSnapshot = {
     viteConfigs: [],
+    viteIssues: [],
     entry: null,
     styles: [],
     postcssConfigs: [],
@@ -122,10 +114,11 @@ export async function detectUi(
     }
   };
   for (const name of VITE_CONFIGS) {
-    const file = await safely(name, ui.issues);
+    const file = await safely(name, ui.viteIssues!);
     if (file?.content !== null && file?.content !== undefined)
       ui.viteConfigs.push(name);
   }
+  ui.issues.push(...ui.viteIssues!);
   if (
     ui.viteConfigs.length !== 1 ||
     /\.(cjs|cts)$/.test(ui.viteConfigs[0] ?? '')

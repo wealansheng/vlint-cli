@@ -18,45 +18,10 @@ import type {
   UiFramework,
 } from '@vlint/shared';
 import { accepted, declarations } from './compatibility.js';
+import { UI_CATALOG } from './catalog.js';
 
 const VITE_RANGE = '^5.2.0 || ^6.0.0 || ^7.0.0 || ^8.0.0';
 const VUE_RANGE = '>=3.3.7 <4';
-const REQUIREMENTS = {
-  'element-plus': [
-    {
-      name: 'element-plus',
-      version: '2.14.9',
-      supported: '>=2.14.9 <3',
-      section: 'dependencies',
-    },
-    {
-      name: 'unplugin-auto-import',
-      version: '21.1.0',
-      supported: '>=21.1.0 <22',
-      section: 'devDependencies',
-    },
-    {
-      name: 'unplugin-vue-components',
-      version: '32.1.0',
-      supported: '>=32.1.0 <33',
-      section: 'devDependencies',
-    },
-  ],
-  tailwind: [
-    {
-      name: 'tailwindcss',
-      version: '4.3.5',
-      supported: '>=4.3.5 <5',
-      section: 'devDependencies',
-    },
-    {
-      name: '@tailwindcss/vite',
-      version: '4.3.5',
-      supported: '>=4.3.5 <5',
-      section: 'devDependencies',
-    },
-  ],
-} as const;
 
 /** Resolve UI groups before lint generation so skipped groups cannot leak into configuration. */
 export function addUiIntegrations(
@@ -73,7 +38,7 @@ export function addUiIntegrations(
     if (!choices.uiFrameworks?.includes(tool)) continue;
     const reasons: string[] = [];
     let replaceable = false;
-    const requirements: DependencyRequirement[] = REQUIREMENTS[tool].map(
+    const requirements: DependencyRequirement[] = UI_CATALOG[tool].map(
       (item) => ({ ...item, tool }),
     );
     const vite = declarations(snapshot, 'vite');
@@ -213,6 +178,8 @@ export function addUiIntegrations(
             ),
           }));
           const hasLegacy =
+            !!snapshot.inheritedConfigs.postcss.length ||
+            !!snapshot.styles?.postcssIssues.length ||
             styles.some((item) => /@tailwind\b/.test(item.content)) ||
             !!ui!.tailwindConfigs.length ||
             (!!ui!.postcssConfigs.length && !snapshot.styles?.autoprefixerOnly);
@@ -301,8 +268,7 @@ export function addUiIntegrations(
     }
     for (const dependency of requirements) {
       const existing = declarations(snapshot, dependency.name);
-      if (!plan.dependencies.some((item) => item.name === dependency.name))
-        plan.dependencies.push(dependency);
+      plan.dependencies.push(dependency);
       if (!existing.length) {
         plan.manifestPatches.push({
           path: [dependency.section ?? 'devDependencies', dependency.name],

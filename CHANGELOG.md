@@ -1,5 +1,15 @@
 # vlint-cli
 
+## 1.4.0
+
+### Minor Changes
+
+- Unify integration registration and change-plan validation, protect configuration and installation with a shared transaction lease, add explicit interrupted-transaction recovery, fix Vite/PostCSS safety boundaries, and maintain offline boundary and packed Node compatibility checks in CI.
+
+### Patch Changes
+
+- Prevent incompatible or unrecognized existing Stylelint configurations from leaking into staged tasks. Reuse the shared compatibility checks, preserve confirmed syntax coverage, and validate reused dependencies during installation. Parse Vue style blocks with a pinned SFC parser to recognize unquoted and multiline language attributes without matching tags in scripts or comments.
+
 ## 1.3.0
 
 ### Minor Changes

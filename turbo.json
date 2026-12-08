@@ -22,6 +22,7 @@
     "//#lint": { "outputs": [] },
     "//#format:check": { "outputs": [] },
     "//#typecheck": { "outputs": [] },
-    "//#test": { "cache": false }
+    "//#test": { "cache": false },
+    "//#check:boundaries": { "cache": false, "dependsOn": ["//#build:cli"] }
   }
 }

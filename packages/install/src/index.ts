@@ -21,8 +21,28 @@ export async function installDependencies(
   runner: InstallRunner = execa,
   inspect: typeof inspectInstalledVersions = inspectInstalledVersions,
   locale: Locale = 'en',
+  observeProcess?: (pid: number | null) => Promise<void>,
 ): Promise<InstallResult> {
   const t = createTranslator(locale);
+  const execute: InstallRunner = async (command, args, options) => {
+    const child = runner(command, args, options) as Promise<unknown> & {
+      pid?: number;
+      kill?: (signal: string) => unknown;
+    };
+    if (!observeProcess || !child.pid) return child;
+    try {
+      await observeProcess(child.pid);
+    } catch (error) {
+      child.kill?.('SIGTERM');
+      await child.catch(() => {});
+      throw error;
+    }
+    try {
+      return await child;
+    } finally {
+      await observeProcess(null);
+    }
+  };
   if (
     (!request.required || !request.requirements.length) &&
     !request.setupHusky
@@ -31,7 +51,7 @@ export async function installDependencies(
   try {
     // execa handles Windows command shims; user-provided shell strings are never evaluated.
     if (request.required) {
-      await runner(request.command, request.args, {
+      await execute(request.command, request.args, {
         cwd: request.cwd,
         stdio: 'inherit',
       });
@@ -51,8 +71,10 @@ export async function installDependencies(
       );
     });
     if (
-      request.requirements.some((item) =>
-        ['stylelint', 'postcss', 'sass', 'less'].includes(item.tool),
+      request.requirements.some(
+        (item) =>
+          ['stylelint', 'postcss', 'sass', 'less'].includes(item.tool) ||
+          item.name === 'stylelint',
       )
     ) {
       const metadata = await inspectInstalledMetadata(
@@ -98,7 +120,7 @@ export async function installDependencies(
         ['true', '1'].includes(process.env.CI ?? '')
       )
         return { status, setup: 'pending' };
-      await runner(process.execPath, ['.husky/install.mjs'], {
+      await execute(process.execPath, ['.husky/install.mjs'], {
         cwd: request.cwd,
         stdio: 'inherit',
       });

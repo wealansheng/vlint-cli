@@ -12,8 +12,9 @@ import {
   saveLanguage,
 } from '@vlint/i18n/settings';
 import { run } from './index.js';
+import { recoverTransaction } from '@vlint/writers';
 import { configureCommandHelp } from './command-help.js';
-import { VlintError } from '@vlint/shared';
+import { INTEGRATIONS, VlintError } from '@vlint/shared';
 import type { CliOptions } from '@vlint/shared';
 import packageJson from '../../../package.json' with { type: 'json' };
 
@@ -30,14 +31,6 @@ const program = configureCommandHelp(new Command(), locale)
   .option('--dry-run', t('cli.dryRun'), false)
   .option('-y, --yes', t('cli.yes'), false)
   .option('--no-install', t('cli.noInstall'))
-  .option('--lint-staged', t('cli.lintStaged'), false)
-  .option('--husky', t('cli.husky'), false)
-  .option('--element-plus', t('cli.elementPlus'), false)
-  .option('--tailwind', t('cli.tailwind'), false)
-  .option('--stylelint', t('cli.stylelint'), false)
-  .option('--postcss', t('cli.postcss'), false)
-  .option('--sass', t('cli.sass'), false)
-  .option('--less', t('cli.less'), false)
   .addOption(
     new Option('--package-manager <manager>', t('cli.manager'))
       .choices(['npm', 'pnpm'])
@@ -50,6 +43,23 @@ const program = configureCommandHelp(new Command(), locale)
   .exitOverride()
   .action(async (options: CliOptions) => {
     process.exitCode = (await run({ ...options, locale })).exitCode;
+  });
+
+for (const integration of INTEGRATIONS)
+  if ('flag' in integration)
+    program.option(integration.flag, t(integration.message), false);
+
+configureCommandHelp(program.command('recover'), locale)
+  .description(t('transaction.description'))
+  .option('--cwd <path>', t('cli.cwd'))
+  .option('--dry-run', t('cli.dryRun'), false)
+  .action(async (options: { cwd?: string; dryRun?: boolean }) => {
+    const result = await recoverTransaction(
+      options.cwd ?? program.opts<CliOptions>().cwd,
+      locale,
+      options.dryRun || program.opts<CliOptions>().dryRun,
+    );
+    console.log(t(`transaction.${result}`));
   });
 
 const language = configureCommandHelp(

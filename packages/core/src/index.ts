@@ -4,7 +4,7 @@ import type { Locale } from '@vlint/i18n';
 import { detectProject } from '@vlint/detect';
 import { generatePlan } from '@vlint/generators';
 import { resolveChoices, confirmPlan } from '@vlint/prompts';
-import { applyPlan } from '@vlint/writers';
+import { applyPlan, beginTransaction } from '@vlint/writers';
 import { installDependencies } from '@vlint/install';
 import { VlintError } from '@vlint/shared';
 import type {
@@ -118,49 +118,74 @@ export async function run(
       (options.install && (plan.install.required || plan.install.setupHusky)))
   )
     await adapters.confirm(undefined, locale);
-  const write = await adapters.write(plan, { locale });
-  if (write.backupDirectory)
-    adapters.log(t('core.backups', { path: write.backupDirectory }));
-  const installation = options.install
-    ? await adapters.install(plan.install, undefined, undefined, locale)
-    : { status: 'skipped' as const };
-  if (installation.status === 'failed') {
-    adapters.log(
-      t('core.installFailed', {
-        error: installation.error ?? '',
-        root: plan.root,
-        command: plan.install.command,
-      }),
-    );
-  } else if (!options.install && plan.install.required) {
-    adapters.log(
-      t('core.installPending', {
-        root: plan.root,
-        command: plan.install.command,
-      }),
-    );
-  } else {
-    adapters.log(
-      t('core.completed', {
-        tools: plan.activeTools.join(', ') || t('core.noToolsChanged'),
-        count: write.changed.length,
-        status: t(`status.${installation.status}`),
-      }),
-    );
+  const transaction =
+    plan.files.length ||
+    (options.install && (plan.install.required || plan.install.setupHusky))
+      ? await beginTransaction(plan.root, { locale })
+      : undefined;
+  try {
+    const write = await adapters.write(plan, { locale, transaction });
+    if (write.backupDirectory)
+      adapters.log(t('core.backups', { path: write.backupDirectory }));
+    if (
+      transaction &&
+      options.install &&
+      (plan.install.required || plan.install.setupHusky)
+    )
+      await transaction.update('installing');
+    const installation = options.install
+      ? await adapters.install(
+          plan.install,
+          undefined,
+          undefined,
+          locale,
+          transaction?.trackProcess,
+        )
+      : { status: 'skipped' as const };
+    if (transaction)
+      await transaction.update(
+        installation.status === 'failed' ? 'install-failed' : 'complete',
+      );
+    if (installation.status === 'failed') {
+      adapters.log(
+        t('core.installFailed', {
+          error: installation.error ?? '',
+          root: plan.root,
+          command: plan.install.command,
+        }),
+      );
+    } else if (!options.install && plan.install.required) {
+      adapters.log(
+        t('core.installPending', {
+          root: plan.root,
+          command: plan.install.command,
+        }),
+      );
+    } else {
+      adapters.log(
+        t('core.completed', {
+          tools: plan.activeTools.join(', ') || t('core.noToolsChanged'),
+          count: write.changed.length,
+          status: t(`status.${installation.status}`),
+        }),
+      );
+    }
+    if (
+      plan.install.setupHusky &&
+      (!options.install || installation.setup === 'pending')
+    ) {
+      adapters.log(t('core.hookPending', { root: plan.root }));
+    } else if (installation.setup === 'activated') {
+      adapters.log(t('core.hookActivated'));
+    }
+    return {
+      exitCode:
+        installation.status === 'failed' ? 1 : plan.skipped.length ? 2 : 0,
+      plan,
+      write,
+      installation,
+    };
+  } finally {
+    await transaction?.release();
   }
-  if (
-    plan.install.setupHusky &&
-    (!options.install || installation.setup === 'pending')
-  ) {
-    adapters.log(t('core.hookPending', { root: plan.root }));
-  } else if (installation.setup === 'activated') {
-    adapters.log(t('core.hookActivated'));
-  }
-  return {
-    exitCode:
-      installation.status === 'failed' ? 1 : plan.skipped.length ? 2 : 0,
-    plan,
-    write,
-    installation,
-  };
 }

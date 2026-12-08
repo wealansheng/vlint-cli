@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@vue/compiler-sfc": "3.5.47",
     "@vlint/i18n": "workspace:*",
     "@vlint/shared": "workspace:*",
     "@vlint/utils": "workspace:*"

@@ -5,6 +5,43 @@ export const ESLINT_NODE_RANGES = {
   10: '^20.19.0 || ^22.13.0 || >=24',
 } as const;
 
+export const UI_CATALOG = {
+  'element-plus': [
+    {
+      name: 'element-plus',
+      version: '2.14.9',
+      supported: '>=2.14.9 <3',
+      section: 'dependencies',
+    },
+    {
+      name: 'unplugin-auto-import',
+      version: '21.1.0',
+      supported: '>=21.1.0 <22',
+      section: 'devDependencies',
+    },
+    {
+      name: 'unplugin-vue-components',
+      version: '32.1.0',
+      supported: '>=32.1.0 <33',
+      section: 'devDependencies',
+    },
+  ],
+  tailwind: [
+    {
+      name: 'tailwindcss',
+      version: '4.3.5',
+      supported: '>=4.3.5 <5',
+      section: 'devDependencies',
+    },
+    {
+      name: '@tailwindcss/vite',
+      version: '4.3.5',
+      supported: '>=4.3.5 <5',
+      section: 'devDependencies',
+    },
+  ],
+} as const;
+
 // Explicit releases: changing a preset requires the configuration smoke matrix to pass.
 export const CATALOG = {
   eslint9: ['9.39.1', '>=9.7.0 <10'],

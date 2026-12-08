@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  readdir,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { satisfies } from 'semver';
 
@@ -9,7 +16,7 @@ export const STYLE_FIXTURES = {
   'sample.sass': '$color: #123\n\n.sample\n  color: $color\n',
   'sample.less': '@color: #123;\n\n.sample {\n  color: @color;\n}\n',
   'Mixed.vue':
-    '<template><div class="sample" /></template>\n<style>\n.sample {\n  color: #123;\n}\n</style>\n<style lang="scss">\n$color: #123;\n\n.scss-sample {\n  color: $color;\n}\n</style>\n<style lang="less">\n@color: #123;\n\n.less-sample {\n  color: @color;\n}\n</style>\n<style lang="sass">\n$color: #123\n\n.sass-sample\n  color: $color\n</style>\n',
+    '<template><div class="sample" /></template>\n<style>\n.sample {\n  color: #123;\n}\n</style>\n<style data-example=">"\n lang=scss>\n$color: #123;\n\n.scss-sample {\n  color: $color;\n}\n</style>\n<style lang="less">\n@color: #123;\n\n.less-sample {\n  color: @color;\n}\n</style>\n<style lang=sass>\n$color: #123\n\n.sass-sample\n  color: $color\n</style>\n',
 };
 
 async function populate(root, files) {
@@ -19,7 +26,7 @@ async function populate(root, files) {
   }
 }
 
-export async function smokeStyles({
+export async function smokeStyleRuntimes({
   cli,
   temporary,
   execute,
@@ -120,7 +127,50 @@ export async function smokeStyles({
     console.log(
       `PASS packed CLI: Stylelint ${major}, Node ${node}, all style syntaxes, mixed Vue blocks, invalid CSS and repeat`,
     );
+    const isolated = join(temporary, `Vue-only unquoted styles Node ${node}`);
+    const component =
+      '<!-- <style lang=stylus>fake block</style> -->\n<script setup>const example = "<style lang=stylus>fake block</style>";</script>\n<template><div class="sample" /></template>\n<style data-example=">"\n lang=less>\n@color: #123;\n\n.sample {\n  color: @color;\n}\n</style>\n';
+    await populate(isolated, {
+      'package.json':
+        '{"name":"vue-only-unquoted","version":"1.0.0","private":true,"type":"module"}\n',
+      'Only.vue': component,
+    });
+    await symlink(
+      join(root, 'node_modules'),
+      join(isolated, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const isolatedPlan = await execute(
+      executable,
+      [cli, '--cwd', isolated, '--yes', '--stylelint', '--no-install'],
+      temporary,
+      { reject: false },
+    );
+    assert.ok(
+      isolatedPlan.exitCode === 0 ||
+        (node === '20.0.0' && isolatedPlan.exitCode === 2),
+      isolatedPlan.stdout + isolatedPlan.stderr,
+    );
+    const isolatedManifest = JSON.parse(
+      await readFile(join(isolated, 'package.json'), 'utf8'),
+    );
+    assert.ok(isolatedManifest.devDependencies['postcss-less']);
+    assert.ok(isolatedManifest.devDependencies['postcss-html']);
+    await execute(
+      executable,
+      [stylelint, 'Only.vue', '--max-warnings=0'],
+      isolated,
+    );
+    assert.equal(await readFile(join(isolated, 'Only.vue'), 'utf8'), component);
+    console.log(
+      `PASS packed CLI: Node ${node}, Vue-only unquoted Less, fake-tag isolation and real Stylelint`,
+    );
   }
+}
+
+export async function smokeStyles(options) {
+  await smokeStyleRuntimes(options);
+  const { cli, temporary, execute, contents } = options;
   for (const [framework, manager] of [
     ['vue', 'npm'],
     ['react', 'pnpm'],
@@ -275,6 +325,19 @@ export async function smokeStyles({
     temporary,
     { env: hookEnv },
   );
+  await writeFile(
+    join(root, 'stylelint.config.mjs'),
+    "// Custom project style checks, preserved by vlint.\nexport default {extends:['stylelint-config-standard'],rules:{'block-no-empty':true}};\n",
+  );
+  const beforeReuse = await contents(root);
+  const reused = await execute(
+    process.execPath,
+    [cli, '--cwd', root, '--yes', '--husky'],
+    temporary,
+    { env: hookEnv },
+  );
+  assert.match(reused.stdout, /0 file\(s\) changed; installation skipped/);
+  assert.deepEqual(await contents(root), beforeReuse);
   const staged = await readFile(join(root, 'lint-staged.config.mjs'), 'utf8');
   const rules = JSON.parse(
     staged.slice(staged.indexOf('{'), staged.lastIndexOf('}') + 1),
@@ -315,6 +378,6 @@ export async function smokeStyles({
     'invalid syntax !!!',
   );
   console.log(
-    'PASS packed CLI: Stylelint pre-commit blocking, sequential fixes/Prettier, spaced paths and test-style ignores',
+    'PASS packed CLI: compatible custom Stylelint reuse, pre-commit blocking, sequential fixes/Prettier, spaced paths and test-style ignores',
   );
 }

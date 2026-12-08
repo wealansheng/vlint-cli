@@ -1,6 +1,7 @@
 import { intersects, minVersion, satisfies, validRange } from 'semver';
 import { createTranslator } from '@vlint/i18n';
 import { patchManifest } from '@vlint/utils';
+import { INTEGRATION_ORDER } from '@vlint/shared';
 import type {
   ChangePlan,
   Conflict,
@@ -10,6 +11,7 @@ import type {
   ResolvedChoices,
   Tool,
   LintTool,
+  IntegrationId,
 } from '@vlint/shared';
 import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
@@ -17,6 +19,8 @@ import { accepted, declarations } from './compatibility.js';
 import { addIntegrations } from './integrations.js';
 import { addUiIntegrations } from './ui.js';
 import { addStyleBuildIntegrations, addStylelint } from './styles.js';
+import { finalizePlan } from './plan.js';
+export { finalizePlan } from './plan.js';
 
 export { CATALOG } from './catalog.js';
 
@@ -248,33 +252,11 @@ function propose(
   };
 }
 
-/** Pure: never reads files, evaluates configuration, or installs packages. */
-export function generatePlan(
+function addCodeIntegrations(
+  plan: ChangePlan,
   snapshot: ProjectSnapshot,
   choices: ResolvedChoices,
-): ChangePlan {
-  const plan: ChangePlan = {
-    root: snapshot.root,
-    guards: snapshot.guards,
-    files: [],
-    manifestPatches: [],
-    dependencies: [],
-    conflicts: [],
-    skipped: [],
-    activeTools: [],
-    warnings: [...snapshot.warnings],
-    install: {
-      cwd: snapshot.root,
-      manager: choices.packageManager,
-      command: choices.packageManager,
-      args: ['install'],
-      required: false,
-      requirements: [],
-    },
-  };
-  addStyleBuildIntegrations(plan, snapshot, choices);
-  addUiIntegrations(plan, snapshot, choices);
-  addStylelint(plan, snapshot, choices);
+): void {
   // UI groups are resolved first; only active or recognized Element Plus supplies globals.
   const elementPlus =
     plan.activeTools.includes('element-plus') ||
@@ -349,7 +331,58 @@ export function generatePlan(
         plan.install.required = true;
     }
   }
-  addIntegrations(plan, snapshot, choices);
+}
+
+type Generator = (
+  plan: ChangePlan,
+  snapshot: ProjectSnapshot,
+  choices: ResolvedChoices,
+) => void;
+const GENERATORS: Record<IntegrationId, Generator> = {
+  postcss: addStyleBuildIntegrations,
+  sass: addStyleBuildIntegrations,
+  less: addStyleBuildIntegrations,
+  'element-plus': addUiIntegrations,
+  tailwind: addUiIntegrations,
+  stylelint: addStylelint,
+  prettier: addCodeIntegrations,
+  eslint: addCodeIntegrations,
+  'lint-staged': addIntegrations,
+  husky: addIntegrations,
+};
+
+/** Pure: registry order and shared-file groups are resolved before validating the plan. */
+export function generatePlan(
+  snapshot: ProjectSnapshot,
+  choices: ResolvedChoices,
+): ChangePlan {
+  const plan: ChangePlan = {
+    root: snapshot.root,
+    guards: snapshot.guards,
+    files: [],
+    manifestPatches: [],
+    dependencies: [],
+    conflicts: [],
+    skipped: [],
+    activeTools: [],
+    warnings: [...snapshot.warnings],
+    install: {
+      cwd: snapshot.root,
+      manager: choices.packageManager,
+      command: choices.packageManager,
+      args: ['install'],
+      required: false,
+      requirements: [],
+    },
+  };
+  const visited = new Set<Generator>();
+  for (const integration of INTEGRATION_ORDER) {
+    const generate = GENERATORS[integration];
+    if (!visited.has(generate)) {
+      generate(plan, snapshot, choices);
+      visited.add(generate);
+    }
+  }
   if (
     plan.activeTools.includes('element-plus') &&
     snapshot.configs.eslint.length &&
@@ -368,10 +401,5 @@ export function generatePlan(
     };
     plan.files.push(manifestChange);
   }
-  plan.install.requirements = plan.dependencies.map((dependency) => ({
-    ...dependency,
-    declared:
-      declarations(snapshot, dependency.name)[0]?.value ?? dependency.version,
-  }));
-  return plan;
+  return finalizePlan(plan, snapshot, choices.locale);
 }

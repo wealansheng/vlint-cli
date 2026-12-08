@@ -32,13 +32,15 @@ export function stagedConfig(
     if (codeTasks.length)
       rules['*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'] = codeTasks;
     if (vueTasks.length) rules['*.vue'] = vueTasks;
-    for (const extension of styles)
-      rules[`*.${extension}`] = [
+    for (const extension of styles) {
+      const tasks = [
         ...(dialects.includes(extension)
           ? ['node scripts/vlint-staged.mjs stylelint']
           : []),
         ...(prettier ? ['node scripts/vlint-staged.mjs prettier'] : []),
       ];
+      if (tasks.length) rules[`*.${extension}`] = tasks;
+    }
     if (prettier)
       rules['*.{json,jsonc,md,mdx,yaml,yml,html}'] = [
         'node scripts/vlint-staged.mjs prettier',

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "yaml": "^2.8.0",
     "@babel/parser": "7.28.5",
     "@vlint/i18n": "workspace:*",
     "@vlint/shared": "workspace:*"

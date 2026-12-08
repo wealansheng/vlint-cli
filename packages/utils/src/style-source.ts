@@ -6,6 +6,102 @@ import type {
   ObjectProperty,
 } from '@babel/types';
 import { parseSource, sourceImports } from './ui-source.js';
+import { parseAllDocuments } from 'yaml';
+
+type StaticValue =
+  | string
+  | number
+  | boolean
+  | null
+  | StaticValue[]
+  | { [name: string]: StaticValue };
+function staticValue(input: Node): StaticValue {
+  const node = unwrap(input);
+  switch (node.type) {
+    case 'StringLiteral':
+    case 'NumericLiteral':
+    case 'BooleanLiteral':
+      return node.value;
+    case 'NullLiteral':
+      return null;
+    case 'RegExpLiteral':
+      return {}; // Static rule/ignore patterns, never dependency references.
+    case 'TemplateLiteral':
+      if (!node.expressions.length)
+        return node.quasis[0]!.value.cooked ?? node.quasis[0]!.value.raw;
+      break;
+    case 'UnaryExpression':
+      if (
+        node.argument.type === 'NumericLiteral' &&
+        ['+', '-'].includes(node.operator)
+      )
+        return node.operator === '-'
+          ? -node.argument.value
+          : node.argument.value;
+      break;
+    case 'ArrayExpression':
+      return node.elements.map((item) => {
+        if (!item || item.type === 'SpreadElement') throw new Error('dynamic');
+        return staticValue(item);
+      });
+    case 'ObjectExpression':
+      return Object.fromEntries(
+        [...properties(node)].map(([key, item]) => [
+          key,
+          staticValue(item.value),
+        ]),
+      );
+  }
+  throw new Error('dynamic');
+}
+
+/** Read literal configuration data without importing a project module. Unknown/dynamic forms stay unrecognized. */
+export function inspectStylelintConfig(
+  source: string,
+  filename: string,
+): Record<string, unknown> | null {
+  try {
+    let value: unknown;
+    if (/\.(?:[cm]?[jt]s)$/.test(filename)) {
+      const ast = parseSource(source, filename);
+      const config = exportedObject(ast);
+      if (
+        ast.program.body.some((statement) => {
+          if (
+            statement.type === 'ExportDefaultDeclaration' ||
+            statement.type === 'EmptyStatement' ||
+            statement.type === 'TSInterfaceDeclaration' ||
+            statement.type === 'TSTypeAliasDeclaration'
+          )
+            return false;
+          if (statement.type === 'ImportDeclaration')
+            return statement.importKind !== 'type';
+          return (
+            statement.type !== 'ExpressionStatement' ||
+            statement.expression.type !== 'AssignmentExpression' ||
+            unwrap(statement.expression.right) !== config
+          );
+        })
+      )
+        return null;
+      value = staticValue(config);
+    } else {
+      const documents = parseAllDocuments(source);
+      if (
+        documents.length !== 1 ||
+        documents[0]!.errors.length ||
+        documents[0]!.warnings.length
+      )
+        return null;
+      value = documents[0]!.toJS({ maxAliasCount: 100 });
+    }
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export const STYLELINT_CONFIGS = [
   'stylelint.config.js',
@@ -19,16 +115,7 @@ export const STYLELINT_CONFIGS = [
     (extension) => `.stylelintrc.${extension}`,
   ),
 ];
-export const POSTCSS_CONFIGS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts', 'json']
-  .map((extension) => `postcss.config.${extension}`)
-  .concat([
-    '.postcssrc',
-    '.postcssrc.json',
-    '.postcssrc.yaml',
-    '.postcssrc.yml',
-    '.postcssrc.js',
-    '.postcssrc.cjs',
-  ]);
+export { POSTCSS_CONFIGS } from '@vlint/shared';
 export const STYLE_PACKAGES = [
   'stylelint',
   'stylelint-config-standard',

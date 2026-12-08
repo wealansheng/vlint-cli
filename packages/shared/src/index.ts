@@ -1,12 +1,18 @@
 import type { Locale } from '@vlint/i18n';
 export type { Locale } from '@vlint/i18n';
+export {
+  INTEGRATIONS,
+  INTEGRATION_ORDER,
+  initialIntegrations,
+  POSTCSS_CONFIGS,
+} from './registry.js';
 
 export type LintTool = 'eslint' | 'prettier';
 export type StyleTool = 'stylelint' | 'postcss' | 'sass' | 'less';
 export type StyleDialect = 'css' | 'scss' | 'sass' | 'less' | 'vue';
-export type Tool = LintTool | StyleTool | 'lint-staged' | 'husky';
+export type Tool = Exclude<IntegrationId, UiFramework>;
 export type UiFramework = 'element-plus' | 'tailwind';
-export type IntegrationId = Tool | UiFramework;
+export type IntegrationId = import('./registry.js').RegistryId;
 export type PackageManager = 'npm' | 'pnpm';
 export type Framework = 'none' | 'vue' | 'react';
 export type Language = 'js' | 'ts';
@@ -33,6 +39,7 @@ export interface PackageJson {
 
 export interface UiSnapshot {
   viteConfigs: string[];
+  viteIssues?: string[];
   entry: string | null;
   styles: string[];
   postcssConfigs: string[];
@@ -149,6 +156,7 @@ export interface DependencyRequirement {
   section?: 'dependencies' | 'devDependencies';
   declared?: string;
   node?: string;
+  tools?: IntegrationId[];
 }
 
 export interface InstallRequest {

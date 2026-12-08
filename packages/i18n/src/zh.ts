@@ -11,6 +11,8 @@ export const zh = {
   'prompt.less': 'Less（Vite 样式预处理器）',
   'style.scan': '样式检查超过支持的文件数量或文件大小，原文件已保留。',
   'style.read': '无法检查样式路径 {path}：{error}',
+  'style.vueParse':
+    '无法安全解析 Vue 文件 {path} 的样式块，已保留现有样式配置。',
   'style.syntax': '暂不支持 Vue 样式语言：{syntax}。已有样式配置已保留。',
   'style.profile':
     'Stylelint 要求明确且兼容的主版本（16、17 或 18）及 Node 环境，已有声明已保留。',
@@ -190,6 +192,8 @@ export const zh = {
   'integration.multipleConfigs': '已保留多个 lint-staged 配置来源。',
   'integration.requiresTool':
     'lint-staged 需要已成功配置或已有兼容的 ESLint、Prettier 或 Stylelint 工具。',
+  'integration.stylelintUnavailable':
+    '现有 Stylelint 配置、语法范围或依赖无法确认兼容，未添加对应暂存检查任务，原文件已保留。',
   'integration.nodeVersion':
     'lint-staged 16 需要 Node.js >=20.17.0，已有依赖已保留。',
   'integration.legacyHusky': '已保留旧版 Husky 配置，暂不支持自动迁移。',
@@ -219,5 +223,19 @@ export const zh = {
   'writer.failed': '写入失败：{error} {recovery}',
   'writer.cleanup': '无法清理事务锁 {path}：{error}',
   'utils.unsafePath': '相对路径不安全：{path}',
+  'plan.invalid': '变更计划不安全或存在冲突：{detail}。尚未写入项目文件。',
+  'transaction.description': '恢复中断的事务，不执行依赖安装',
+  'transaction.changed': '事务所有权已变化，已保留锁与恢复记录。',
+  'transaction.invalid':
+    '事务记录无效：{path}。请手动检查记录与备份，未覆盖任何内容。',
+  'transaction.live': '事务进程 {pid} 仍在运行，已拒绝恢复。',
+  'transaction.none': '未发现中断的事务。',
+  'transaction.would-rollback':
+    '预览：将回滚中断的配置写入，未修改任何文件或锁。',
+  'transaction.would-preserve':
+    '预览：将保留已提交配置并清理遗留锁，未修改任何文件或锁。',
+  'transaction.rolled-back': '已回滚中断的配置写入，备份已保留。',
+  'transaction.preserved':
+    '已保留提交完成的配置并清理遗留锁；如需重试安装，请再次运行 vlint。',
   'utils.escapedPath': '路径超出目标项目：{path}',
 } satisfies MessageCatalog;

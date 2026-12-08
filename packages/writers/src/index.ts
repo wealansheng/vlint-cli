@@ -1,86 +1,26 @@
 import * as fs from 'node:fs/promises';
 import { createTranslator } from '@vlint/i18n';
 import type { Locale } from '@vlint/i18n';
-import { randomUUID } from 'node:crypto';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { containedPath, hash } from '@vlint/utils';
 import { VlintError } from '@vlint/shared';
-import type {
-  ChangePlan,
-  FileChange,
-  FileSnapshot,
-  WriteResult,
-} from '@vlint/shared';
+import type { ChangePlan, FileChange, WriteResult } from '@vlint/shared';
+import {
+  currentHash,
+  missing,
+  validatePath,
+  validateSnapshot,
+} from './paths.js';
+import { beginTransaction } from './transaction.js';
+import type { TransactionLease } from './transaction.js';
+export { beginTransaction, recoverTransaction } from './transaction.js';
+export type { TransactionLease } from './transaction.js';
 
 interface WriterOptions {
   locale?: Locale;
   io?: typeof fs;
   runId?: string;
-}
-
-function missing(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT';
-}
-
-async function validatePath(
-  root: string,
-  path: string,
-  io: typeof fs,
-  locale: Locale,
-): Promise<string> {
-  const t = createTranslator(locale);
-  const absolute = containedPath(root, path, locale);
-  const components = relative(root, absolute).split(sep);
-  let current = root;
-  for (const [index, component] of components.entries()) {
-    current = join(current, component);
-    try {
-      const info = await io.lstat(current);
-      if (info.isSymbolicLink())
-        throw new VlintError(t('writer.symbolicLink', { path: current }), 2);
-      if (index < components.length - 1 && !info.isDirectory())
-        throw new VlintError(
-          t('writer.expectedDirectory', { path: current }),
-          2,
-        );
-      if (index === components.length - 1 && !info.isFile())
-        throw new VlintError(t('writer.expectedFile', { path: current }), 2);
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-  }
-  return absolute;
-}
-
-async function currentHash(
-  path: string,
-  io: typeof fs,
-  locale: Locale,
-): Promise<string | null> {
-  const t = createTranslator(locale);
-  try {
-    const info = await io.lstat(path);
-    if (info.isSymbolicLink() || !info.isFile())
-      throw new VlintError(t('writer.unsafeFile', { path }), 2);
-    return hash(await io.readFile(path));
-  } catch (error) {
-    if (missing(error)) return null;
-    throw error;
-  }
-}
-
-async function validateSnapshot(
-  guard: FileSnapshot,
-  root: string,
-  io: typeof fs,
-  locale: Locale,
-): Promise<void> {
-  const t = createTranslator(locale);
-  const path = isAbsolute(guard.path)
-    ? guard.path
-    : containedPath(root, guard.path, locale);
-  if ((await currentHash(path, io, locale)) !== guard.hash)
-    throw new VlintError(t('writer.projectChanged', { path }), 2);
+  transaction?: TransactionLease;
 }
 
 /** File transaction only. Package-manager side effects happen after this returns. */
@@ -119,24 +59,17 @@ export async function applyPlan(
     )
       throw new VlintError(t('writer.fileChanged', { path: change.path }), 2);
   }
+  if (options.transaction) {
+    if (options.transaction.root !== root)
+      throw new VlintError(t('writer.rootChanged'), 2);
+    await options.transaction.assertOwnership();
+  }
   if (!plan.files.length) return { changed: [], backupDirectory: null };
 
-  const runId =
-    options.runId ??
-    `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}`;
-  if (!/^[a-zA-Z0-9_-]+$/.test(runId))
-    throw new VlintError(t('writer.invalidId'));
-  const lock = containedPath(root, '.vlint/transaction.lock', locale);
-  await validatePath(root, '.vlint/transaction.lock', io, locale);
   await validatePath(root, '.vlint/backups/.probe', io, locale);
-  await io.mkdir(dirname(lock), { recursive: true });
-  try {
-    await io.writeFile(lock, runId, { flag: 'wx' });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-      throw new VlintError(t('writer.locked'), 2);
-    throw error;
-  }
+  const transaction =
+    options.transaction ?? (await beginTransaction(root, options));
+  const runId = transaction.id;
 
   const originals = new Map<string, { bytes: Buffer; mode: number }>();
   const temporary = new Set<string>();
@@ -145,6 +78,7 @@ export async function applyPlan(
     temporary.add(path);
     try {
       await handle.writeFile(bytes);
+      await handle.sync();
     } finally {
       await handle.close();
     }
@@ -154,6 +88,7 @@ export async function applyPlan(
     ? containedPath(root, `.vlint/backups/${runId}`, locale)
     : null;
   try {
+    await transaction.assertOwnership();
     // Recheck after acquiring the lock and before creating any backup or temp file.
     for (const guard of plan.guards)
       await validateSnapshot(guard, root, io, locale);
@@ -176,10 +111,26 @@ export async function applyPlan(
         await io.mkdir(dirname(backup), { recursive: true });
         await io.writeFile(backup, original.bytes, {
           flag: 'wx',
-          mode: original.mode,
+          mode: original.mode | 0o200,
         });
+        const backupHandle = await io.open(backup, 'r+');
+        try {
+          await backupHandle.sync();
+        } finally {
+          await backupHandle.close();
+        }
+        await io.chmod(backup, original.mode);
       }
     }
+    await transaction.update(
+      'prepared',
+      plan.files.map((change) => ({
+        path: change.path,
+        before: change.expectedHash,
+        after: change.after === null ? null : hash(change.after),
+        mode: originals.get(change.path)?.mode ?? 0o644,
+      })),
+    );
     const stages = new Map<string, string>();
     for (const change of plan.files) {
       if (change.after === null) continue;
@@ -194,7 +145,9 @@ export async function applyPlan(
       stages.set(change.path, staged);
     }
     // Prepare everything first, then replace. Cross-file atomicity is provided by recovery.
+    await transaction.update('writing', undefined, [...stages.keys()]);
     for (const change of plan.files) {
+      await transaction.assertOwnership();
       const target = await validatePath(root, change.path, io, locale);
       if ((await currentHash(target, io, locale)) !== change.expectedHash)
         throw new VlintError(t('writer.concurrent', { path: change.path }), 2);
@@ -202,6 +155,7 @@ export async function applyPlan(
       else await io.rename(stages.get(change.path)!, target);
       committed.push(change);
     }
+    await transaction.update(options.transaction ? 'written' : 'complete');
     return {
       changed: plan.files.map((change) => change.path),
       backupDirectory,
@@ -232,6 +186,9 @@ export async function applyPlan(
           path: backupDirectory ?? t('core.none'),
         })
       : t('writer.rolledBack');
+    await transaction.update(
+      failures.length ? 'recovery-required' : 'rolled-back',
+    );
     throw new VlintError(
       t('writer.failed', {
         error: error instanceof Error ? error.message : String(error),
@@ -250,13 +207,6 @@ export async function applyPlan(
         }
       }
     }
-    try {
-      if ((await io.readFile(lock, 'utf8')) === runId) await io.unlink(lock);
-    } catch (error) {
-      if (!missing(error))
-        console.error(
-          t('writer.cleanup', { path: lock, error: String(error) }),
-        );
-    }
+    if (!options.transaction) await transaction.release();
   }
 }

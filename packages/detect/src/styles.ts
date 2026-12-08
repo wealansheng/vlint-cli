@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { createTranslator } from '@vlint/i18n';
 import type { Locale } from '@vlint/i18n';
+import { parse as parseSfc } from '@vue/compiler-sfc';
 import {
   hash,
   inspectViteCss,
@@ -141,6 +142,8 @@ export async function detectStyles(
   }
   await read(join(root, '.stylelintignore'), result.issues);
   if (ui) {
+    // An unreadable Vite configuration cannot prove an external PostCSS pipeline safe.
+    if (ui.viteIssues?.length) result.viteIssue = ui.viteIssues.join('; ');
     if (
       Object.values(manifest.scripts ?? {}).some((command) =>
         /\bvite\b.*--(?:config|root)(?:\s|=)/.test(command),
@@ -189,17 +192,21 @@ export async function detectStyles(
       if (!['css', 'scss', 'sass', 'less', 'vue'].includes(extension)) continue;
       dialects.add(extension as StyleDialect);
       const file = await read(resolve(path), result.issues);
-      if (extension === 'vue' && file?.content)
-        for (const block of file.content
-          .replace(/<!--[\s\S]*?-->/g, '')
-          .matchAll(/<style\b([^>]*)>/gi)) {
-          const language =
-            block[1]!.match(/(?:^|\s)lang\s*=\s*(['"])([^'"]+)\1/i)?.[2] ??
-            'css';
+      if (extension === 'vue' && file?.content) {
+        const parsed = parseSfc(file.content, {
+          filename: name,
+          sourceMap: false,
+          ignoreEmpty: false,
+        });
+        if (parsed.errors.length)
+          result.issues.push(t('style.vueParse', { path: name }));
+        for (const block of parsed.descriptor.styles) {
+          const language = block.lang ?? 'css';
           if (['css', 'scss', 'sass', 'less'].includes(language))
             dialects.add(language as StyleDialect);
           else result.issues.push(t('style.syntax', { syntax: language }));
         }
+      }
     }
   };
   try {

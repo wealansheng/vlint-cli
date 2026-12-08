@@ -10,6 +10,8 @@ export const en = {
   'style.scan':
     'Style inspection exceeds the supported file count or file size; existing files were preserved.',
   'style.read': 'Unable to inspect style path {path}: {error}',
+  'style.vueParse':
+    'Unable to safely parse Vue style blocks in {path}. Existing style configuration was preserved.',
   'style.syntax':
     'Unsupported Vue style language: {syntax}. Existing style configuration was preserved.',
   'style.profile':
@@ -218,6 +220,8 @@ export const en = {
     'Multiple lint-staged configuration sources are preserved.',
   'integration.requiresTool':
     'lint-staged requires a successfully configured or existing compatible ESLint, Prettier or Stylelint tool.',
+  'integration.stylelintUnavailable':
+    'Stylelint staged tasks were skipped because the existing configuration, syntax coverage or dependencies could not be confirmed compatible. Existing files were preserved.',
   'integration.nodeVersion':
     'lint-staged 16 requires Node.js >=20.17.0. Existing dependencies are preserved.',
   'integration.legacyHusky':
@@ -252,5 +256,24 @@ export const en = {
   'writer.failed': 'Write failed: {error} {recovery}',
   'writer.cleanup': 'Could not clean transaction lock {path}: {error}',
   'utils.unsafePath': 'Unsafe relative path: {path}',
+  'plan.invalid':
+    'Unsafe or inconsistent change plan: {detail}. No project files were written.',
+  'transaction.description':
+    'Recover an interrupted transaction without installing dependencies',
+  'transaction.changed':
+    'Transaction ownership changed. Preserving the lock and recovery evidence.',
+  'transaction.invalid':
+    'Invalid transaction record: {path}. Inspect it and the backups manually; nothing was overwritten.',
+  'transaction.live':
+    'Transaction process {pid} is still running. Recovery was refused.',
+  'transaction.none': 'No interrupted transaction was found.',
+  'transaction.would-rollback':
+    'Dry run: interrupted configuration writes would be rolled back. No files or locks were changed.',
+  'transaction.would-preserve':
+    'Dry run: committed configuration would be preserved and the stale lock cleared. No files or locks were changed.',
+  'transaction.rolled-back':
+    'Interrupted configuration writes were rolled back. Backups were preserved.',
+  'transaction.preserved':
+    'Committed configuration was preserved and the stale lock was cleared. Run vlint again to retry installation if needed.',
   'utils.escapedPath': 'Path escapes the target project: {path}',
 } as const;

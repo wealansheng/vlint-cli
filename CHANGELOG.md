@@ -1,5 +1,13 @@
 # vlint-cli
 
+## 1.2.0
+
+### Minor Changes
+
+- b6a459c: Add persistent Chinese and English CLI language settings with localized prompts, help, diagnostics and execution summaries.
+- b6a459c: Add category selection for code tools and UI framework previews without installing or configuring UI frameworks.
+- 3b54f7a: Safely integrate Element Plus on-demand imports and Tailwind CSS 4 into Vue/React Vite projects, with AST edits, compatibility checks, backups, and repeatable execution.
+
 ## 1.1.0
 
 ### Minor Changes

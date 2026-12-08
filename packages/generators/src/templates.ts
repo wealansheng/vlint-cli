@@ -1,8 +1,19 @@
 import type { ResolvedChoices } from '@vlint/shared';
 
 export const PRETTIER_CONFIG = '{}\n';
+export const TEST_IGNORES = [
+  '**/test/**',
+  '**/tests/**',
+  '**/__tests__/**',
+  '**/e2e/**',
+  '**/*.test.*',
+  '**/*.spec.*',
+  '**/*.e2e-spec.*',
+];
 export const PRETTIER_IGNORE =
-  'node_modules/\ndist/\nbuild/\ncoverage/\n.vlint/\npackage-lock.json\npnpm-lock.yaml\n';
+  'node_modules/\ndist/\nbuild/\ncoverage/\n.vlint/\npackage-lock.json\npnpm-lock.yaml\n' +
+  TEST_IGNORES.join('\n') +
+  '\n';
 
 export function eslintConfig(
   choices: ResolvedChoices,
@@ -45,7 +56,7 @@ export function eslintConfig(
       : []),
     '',
     'export default [',
-    "  { ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.vlint/**'] },",
+    `  { ignores: ${JSON.stringify(['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.vlint/**', ...TEST_IGNORES])} },`,
     `  { ...js.configs.recommended, files: ${codeFiles} },`,
     ...(ts
       ? [

@@ -1,5 +1,10 @@
 import type { DependencyRequirement, Tool } from '@vlint/shared';
 
+export const ESLINT_NODE_RANGES = {
+  9: '^18.18.0 || ^20.9.0 || >=21.1.0',
+  10: '^20.19.0 || ^22.13.0 || >=24',
+} as const;
+
 // Explicit releases: changing a preset requires the configuration smoke matrix to pass.
 export const CATALOG = {
   eslint9: ['9.39.1', '>=9.7.0 <10'],

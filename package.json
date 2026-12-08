@@ -1,6 +1,6 @@
 {
   "name": "vlint-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Safely introduce ESLint and Prettier into an existing project",
   "bin": {
     "vlint": "dist/cli.js"
@@ -24,7 +24,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "engines": {
-    "node": "^22.13.0 || >=24.0.0"
+    "node": ">=20"
   },
   "scripts": {
     "build": "turbo run build:cli",
@@ -63,10 +63,10 @@
   "packageManager": "pnpm@12.26.0",
   "type": "module",
   "dependencies": {
-    "@clack/prompts": "^1.0.0",
-    "commander": "^14.0.0",
+    "@clack/prompts": "0.10.1",
+    "commander": "13.1.0",
     "diff": "^8.0.0",
-    "execa": "^9.6.0",
+    "execa": "8.0.1",
     "jsonc-parser": "^3.3.1",
     "semver": "^7.7.0",
     "yaml": "^2.8.0"

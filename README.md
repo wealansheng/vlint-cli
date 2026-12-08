@@ -4,7 +4,7 @@
 
 ## 使用
 
-要求 CLI 的 Node.js 环境为 `^22.13.0 || >=24.0.0`。安装发布包后执行：
+要求 CLI 的 Node.js 环境为 `>=20`；本仓库开发和发布工具使用 Node.js 22/24。安装发布包后执行：
 
 ```sh
 vlint --cwd ./my-project
@@ -38,7 +38,11 @@ node dist/cli.js --cwd ../my-project --yes --dry-run
 - TypeScript 使用不依赖类型信息的推荐规则，不创建 tsconfig。当前内置 typescript-eslint 兼容范围为 TypeScript `>=4.8.4 <6.1.0`。
 - 内置版本表固定生成版本，运行时不查询 latest；已有兼容依赖保留原范围及所属分区。
 
-React 插件当前不接受 ESLint 10，因此已有 ESLint 10 的 React 项目会跳过 ESLint 注入，不自动降级。项目声明的 engines.node 必须兼容所选 ESLint 的 Node 要求。
+React 插件当前不接受 ESLint 10，因此已有 ESLint 10 的 React 项目会跳过 ESLint 注入，不自动降级。ESLint 版本按当前执行 vlint 的 Node.js 判断：优先使用 ESLint 10；无已有 ESLint 声明且当前环境仅兼容 ESLint 9 时，选择 ESLint 9。已有 ESLint 主版本不自动升级或降级。
+
+项目的 `engines.node: ">=20"` 等宽泛声明不再阻止生成配置，只提示 ESLint 所需的开发/CI 环境，并保留原字段。明确只支持 Node.js 20 以下的项目不在支持范围内。CLI 可在 Node.js 20.0 启动，但 ESLint 9 要求 Node.js 20.9+，ESLint 10 要求 `^20.19.0 || ^22.13.0 || >=24`；当前 Node.js 无法运行所选 ESLint 时跳过该工具并说明原因。
+
+生成的 ESLint 和 Prettier 配置默认忽略 `test/`、`tests/`、`__tests__/`、`e2e/` 目录，以及 `*.test.*`、`*.spec.*`、`*.e2e-spec.*` 文件；不修改这些测试文件。
 
 首版拒绝 workspace 根及其子项目、Yarn/Bun、Next/Nuxt 专用项目；不迁移 eslintrc，不安装提交钩子，不运行 lint 或格式化业务代码。
 
@@ -97,7 +101,7 @@ pnpm test:smoke
 
 只发布根包 `vlint-cli`，命令名为 `vlint`；所有 `@vlint/*` 内部包保持 private。workspace 中显式包含根目录，供 Changesets 正确发现、更新和发布根包。
 
-首次发布保留当前 `1.0.0`。先将本次代码提交并推送到 GitHub，确认 CI 通过；登录有发布权限的 npm 账户后执行：
+发布使用根 package.json 中尚未发布的版本号。先将本次代码提交并推送到 GitHub，确认 CI 通过；登录有发布权限的 npm 账户后执行：
 
 ```sh
 pnpm login --registry=https://registry.npmjs.org/

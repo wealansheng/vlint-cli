@@ -7,3 +7,10 @@ coverage/
 .husky/_/
 pnpm-lock.yaml
 CHANGELOG.md
+**/test/**
+**/tests/**
+**/__tests__/**
+**/e2e/**
+**/*.test.*
+**/*.spec.*
+**/*.e2e-spec.*

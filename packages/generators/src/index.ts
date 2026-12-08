@@ -1,4 +1,4 @@
-import { minVersion, satisfies, subset, validRange } from 'semver';
+import { intersects, minVersion, satisfies, subset, validRange } from 'semver';
 import { patchManifest } from '@vlint/utils';
 import type {
   ChangePlan,
@@ -9,7 +9,7 @@ import type {
   ResolvedChoices,
   Tool,
 } from '@vlint/shared';
-import { requirement } from './catalog.js';
+import { ESLINT_NODE_RANGES, requirement } from './catalog.js';
 import { eslintConfig, PRETTIER_CONFIG, PRETTIER_IGNORE } from './templates.js';
 
 export { CATALOG } from './catalog.js';
@@ -59,7 +59,12 @@ function dependenciesFor(
   const declared = eslintDeclarations[0]?.value;
   const existingMajor =
     declared && validRange(declared) ? minVersion(declared)?.major : undefined;
-  const eslint9 = existingMajor === 9 || choices.framework === 'react';
+  const eslint9 =
+    existingMajor === 9 ||
+    choices.framework === 'react' ||
+    (!declared &&
+      !satisfies(snapshot.nodeVersion, ESLINT_NODE_RANGES[10]) &&
+      satisfies(snapshot.nodeVersion, ESLINT_NODE_RANGES[9]));
   return [
     requirement('eslint', eslint9 ? 'eslint9' : 'eslint10', 'eslint'),
     requirement('@eslint/js', eslint9 ? 'js9' : 'js10', 'eslint'),
@@ -92,6 +97,7 @@ interface ToolProposal {
   files: Record<string, string>;
   dependencies: DependencyRequirement[];
   conflict: Conflict | null;
+  warnings: string[];
 }
 
 function propose(
@@ -118,6 +124,7 @@ function propose(
       ? dependenciesFor(snapshot, choices, prettier)
       : [requirement('prettier', 'prettier', 'prettier')];
   const reasons: string[] = [];
+  const warnings: string[] = [];
   let replaceable = true;
   if (snapshot.inheritedConfigs[tool].length) {
     reasons.push(
@@ -166,21 +173,31 @@ function propose(
       replaceable = false;
     }
   }
-  if (tool === 'eslint' && snapshot.manifest.engines?.node) {
+  if (tool === 'eslint') {
     const major = dependencies
       .find((item) => item.name === 'eslint')!
       .version.startsWith('9.')
       ? 9
       : 10;
-    const supportedNode =
-      major === 9
-        ? '^18.18.0 || ^20.9.0 || >=21.1.0'
-        : '^20.19.0 || ^22.13.0 || >=24';
-    if (!accepted(snapshot.manifest.engines.node, supportedNode)) {
+    const supportedNode = ESLINT_NODE_RANGES[major];
+    if (!satisfies(snapshot.nodeVersion, supportedNode)) {
       reasons.push(
-        `Project engines.node (${snapshot.manifest.engines.node}) includes runtimes unsupported by ESLint ${major}: ${supportedNode}`,
+        `Current Node.js ${snapshot.nodeVersion} cannot run ESLint ${major}; supported ${supportedNode}. Use a compatible Node.js version and rerun vlint.`,
       );
       replaceable = false;
+    }
+    const projectNode = snapshot.manifest.engines?.node;
+    if (projectNode) {
+      if (validRange(projectNode) && !intersects(projectNode, '>=20')) {
+        reasons.push(
+          `Project engines.node (${projectNode}) excludes Node.js >=20, which vlint requires.`,
+        );
+        replaceable = false;
+      } else if (!accepted(projectNode, supportedNode)) {
+        warnings.push(
+          `Project engines.node (${projectNode}) is broader than ESLint ${major}'s tooling requirement (${supportedNode}). Configuration uses current Node.js ${snapshot.nodeVersion}; run ESLint on a compatible development/CI runtime. The project engines field is preserved.`,
+        );
+      }
     }
   }
   for (const dependency of dependencies) {
@@ -205,6 +222,7 @@ function propose(
     files,
     dependencies,
     conflict: reasons.length ? { tool, reasons, replaceable } : null,
+    warnings,
   };
 }
 
@@ -249,6 +267,7 @@ export function generatePlan(
   for (const tool of ['prettier', 'eslint'] as const) {
     const proposal = proposals[tool];
     if (!proposal) continue;
+    plan.warnings.push(...proposal.warnings);
     if (proposal.conflict) plan.conflicts.push(proposal.conflict);
     if (!active(proposal, tool)) {
       plan.skipped.push({ tool, reasons: proposal.conflict!.reasons });

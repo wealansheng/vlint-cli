@@ -13,6 +13,13 @@ export default defineConfig([
     'coverage/**',
     '.vlint/**',
     '.husky/_/**',
+    '**/test/**',
+    '**/tests/**',
+    '**/__tests__/**',
+    '**/e2e/**',
+    '**/*.test.*',
+    '**/*.spec.*',
+    '**/*.e2e-spec.*',
   ]),
   {
     files: ['**/*.{js,mjs,cjs,ts}'],

@@ -334,6 +334,7 @@ export async function detectProject(
 
   return {
     root,
+    nodeVersion: process.versions.node,
     manifest,
     files,
     guards,

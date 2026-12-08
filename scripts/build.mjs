@@ -25,7 +25,7 @@ await build({
   ],
   platform: 'node',
   format: 'esm',
-  target: 'node22.13',
+  target: 'node20',
   banner: { js: '#!/usr/bin/env node' },
   sourcemap: true,
 });

@@ -25,6 +25,7 @@ export interface PackageJson {
 
 export interface ProjectSnapshot {
   root: string;
+  nodeVersion: string;
   manifest: PackageJson;
   files: Record<string, FileSnapshot>;
   /** Guard files include configuration candidates that are currently absent. */

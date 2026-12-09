@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { checkStagedBoundaries } from './check-staged-boundaries.mjs';
+import { checkCiBoundaries } from './check-ci-boundaries.mjs';
 import { detectProject } from '../packages/detect/src/index.ts';
 import {
   generatePlan,
@@ -958,6 +959,7 @@ try {
     },
   );
   await checkStagedBoundaries({ check, fixture });
+  await checkCiBoundaries({ check, fixture });
   console.log(`All ${count} architecture boundary groups passed.`);
 } finally {
   const target = await fs.realpath(temporary);

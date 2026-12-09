@@ -65,7 +65,7 @@ export function renderPlan(plan: ChangePlan, locale: Locale = 'en'): string {
   lines.push(
     plan.install.required
       ? t('core.installCommand', {
-          command: plan.install.command,
+          command: [plan.install.command, ...plan.install.args].join(' '),
           root: plan.install.cwd,
         })
       : t('core.satisfied'),
@@ -151,14 +151,14 @@ export async function run(
         t('core.installFailed', {
           error: installation.error ?? '',
           root: plan.root,
-          command: plan.install.command,
+          command: [plan.install.command, ...plan.install.args].join(' '),
         }),
       );
     } else if (!options.install && plan.install.required) {
       adapters.log(
         t('core.installPending', {
           root: plan.root,
-          command: plan.install.command,
+          command: [plan.install.command, ...plan.install.args].join(' '),
         }),
       );
     } else {

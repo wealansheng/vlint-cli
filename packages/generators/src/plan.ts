@@ -12,6 +12,7 @@ import type {
 } from '@vlint/shared';
 import { containedPath, hash, patchManifest } from '@vlint/utils';
 import { declarations } from './compatibility.js';
+import { installArguments } from './installation.js';
 
 /** Conjunction of semver unions, preserving every owner's constraint. */
 function intersection(left: string, right: string): string | null {
@@ -147,7 +148,10 @@ export function finalizePlan(
     plan.install.cwd !== plan.root ||
     plan.install.command !== plan.install.manager ||
     !['npm', 'pnpm'].includes(plan.install.manager) ||
-    !isDeepStrictEqual(plan.install.args, ['install'])
+    !isDeepStrictEqual(
+      plan.install.args,
+      installArguments(snapshot, plan.install.manager),
+    )
   )
     fail('installation request');
   const output = JSON.parse(

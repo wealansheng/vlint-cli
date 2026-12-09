@@ -131,16 +131,16 @@ export const zh = {
   'core.dependency': '依赖：{name}（支持范围 {supported}）',
   'core.skipped': '已跳过 {tool}：{reasons}',
   'core.warning': '警告：{message}',
-  'core.installCommand': '安装命令：{command} install（目录：{root}）',
+  'core.installCommand': '安装命令：{command}（目录：{root}）',
   'core.satisfied': '依赖已满足，无需安装。',
   'core.noChanges': '没有文件变更。',
   'core.hookCommand': '钩子激活命令：node .husky/install.mjs（目录：{root}）',
   'core.dryRun': '仅预览：未写入文件或安装依赖。',
   'core.backups': '备份目录：{path}',
   'core.installFailed':
-    '配置已保存，依赖待安装。{error}\n请在 {root} 中重试：{command} install',
+    '配置已保存，依赖待安装。{error}\n请在 {root} 中重试：{command}',
   'core.installPending':
-    '配置已保存，依赖待安装。请在 {root} 中执行：{command} install',
+    '配置已保存，依赖待安装。请在 {root} 中执行：{command}',
   'core.completed':
     '已完成：{tools}；变更 {count} 个文件；依赖安装状态：{status}。',
   'core.noToolsChanged': '没有工具变更',

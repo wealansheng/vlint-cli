@@ -20,6 +20,7 @@ import { addIntegrations } from './integrations.js';
 import { addUiIntegrations } from './ui.js';
 import { addStyleBuildIntegrations, addStylelint } from './styles.js';
 import { finalizePlan } from './plan.js';
+import { installArguments } from './installation.js';
 export { finalizePlan } from './plan.js';
 
 export { CATALOG } from './catalog.js';
@@ -370,7 +371,7 @@ export function generatePlan(
       cwd: snapshot.root,
       manager: choices.packageManager,
       command: choices.packageManager,
-      args: ['install'],
+      args: installArguments(snapshot, choices.packageManager),
       required: false,
       requirements: [],
     },

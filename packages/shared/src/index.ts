@@ -164,7 +164,7 @@ export interface InstallRequest {
   cwd: string;
   manager: PackageManager;
   command: PackageManager;
-  args: ['install'];
+  args: ['install'] | ['install', '--no-frozen-lockfile'];
   required: boolean;
   requirements: DependencyRequirement[];
   setupHusky?: boolean;

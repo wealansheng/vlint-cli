@@ -27,6 +27,7 @@ const execute = (command, args, cwd, extra = {}) => {
       npm_config_cache: cache,
       npm_config_audit: 'false',
       npm_config_fund: 'false',
+      CI: 'true',
       APPDATA: join(temporary, 'user-settings'),
       XDG_CONFIG_HOME: join(temporary, 'user-settings'),
       ...extraEnv,
@@ -227,7 +228,16 @@ try {
   await mkdir(pnpmRoot);
   await writeFile(
     join(pnpmRoot, 'package.json'),
-    json({ name: 'pnpm-fixture', version: '1.0.0', private: true }),
+    json({
+      name: 'pnpm-fixture',
+      version: '1.0.0',
+      private: true,
+      devDependencies: { prettier: manifest.devDependencies.prettier },
+    }),
+  );
+  await writeFile(
+    join(pnpmRoot, '.npmrc'),
+    `store-dir=${resolve(repository, '.cache/smoke-pnpm-store').replaceAll('\\', '/')}\n`,
   );
   await writeFile(
     join(pnpmRoot, 'App.js'),
@@ -244,7 +254,18 @@ try {
     ],
     pnpmRoot,
   );
+  const initialLock = await readFile(join(pnpmRoot, 'pnpm-lock.yaml'), 'utf8');
   await execute(process.execPath, [cli, '--cwd', pnpmRoot, '--yes'], temporary);
+  assert.notEqual(
+    await readFile(join(pnpmRoot, 'pnpm-lock.yaml'), 'utf8'),
+    initialLock,
+    'CI installation must update the existing lockfile after adding dependencies',
+  );
+  await execute(
+    'pnpm',
+    ['install', '--frozen-lockfile', '--ignore-scripts'],
+    pnpmRoot,
+  );
   await execute(
     process.execPath,
     [join(pnpmRoot, 'node_modules/eslint/bin/eslint.js'), 'App.js'],
@@ -258,11 +279,13 @@ try {
   );
   assert.match(pnpmRepeated.stdout, /installation skipped/);
   assert.deepEqual(await contents(pnpmRoot), pnpmBefore);
-  console.log('PASS packed CLI: pnpm');
+  console.log(
+    'PASS packed CLI: pnpm in CI, lockfile update, frozen validation and repeat',
+  );
 
   // Exercise scaffolding rather than this repository's own development hook.
   const hookEnv = {
-    CI: '',
+    CI: 'false',
     HUSKY: '1',
     NODE_ENV: '',
     GIT_CONFIG_NOSYSTEM: '1',

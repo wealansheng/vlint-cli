@@ -150,16 +150,16 @@ export const en = {
   'core.dependency': 'Dependency: {name} (supported {supported})',
   'core.skipped': 'Skipped {tool}: {reasons}',
   'core.warning': 'Warning: {message}',
-  'core.installCommand': 'Install command: {command} install (in {root})',
+  'core.installCommand': 'Install command: {command} (in {root})',
   'core.satisfied': 'Dependencies already satisfied; no installation needed.',
   'core.noChanges': 'No file changes.',
   'core.hookCommand': 'Hook setup command: node .husky/install.mjs (in {root})',
   'core.dryRun': 'Dry run: no files written and no dependencies installed.',
   'core.backups': 'Backups: {path}',
   'core.installFailed':
-    'Configuration saved; dependencies are pending installation. {error}\nRetry in {root}: {command} install',
+    'Configuration saved; dependencies are pending installation. {error}\nRetry in {root}: {command}',
   'core.installPending':
-    'Configuration saved; dependencies are pending installation. Run in {root}: {command} install',
+    'Configuration saved; dependencies are pending installation. Run in {root}: {command}',
   'core.completed':
     'Completed: {tools}; {count} file(s) changed; installation {status}.',
   'core.noToolsChanged': 'no tools changed',

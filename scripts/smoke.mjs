@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { smokeUi } from './smoke-ui.mjs';
 import { smokeStyles } from './smoke-styles.mjs';
+import { smokeStaged } from './smoke-staged.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(tmpdir(), 'vlint smoke '));
@@ -330,6 +331,7 @@ try {
   );
   await smokeUi({ cli, temporary, execute, contents });
   await smokeStyles({ cli, temporary, execute, contents });
+  await smokeStaged({ cli, temporary, execute });
   console.log('All packed CLI smoke checks passed.');
 } catch (error) {
   console.error(error);

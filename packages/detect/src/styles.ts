@@ -19,22 +19,13 @@ import type {
   StyleSnapshot,
   Tool,
 } from '@vlint/shared';
+import { IGNORED_DIRECTORIES, TEST_DIRECTORIES } from '@vlint/shared';
 
 type StyleIO = Pick<typeof fs, 'lstat' | 'readFile' | 'readdir'>;
 const IGNORED = new Set([
-  'node_modules',
-  '.git',
-  '.cache',
-  '.turbo',
-  '.vlint',
+  ...IGNORED_DIRECTORIES,
+  ...TEST_DIRECTORIES,
   '.husky',
-  'dist',
-  'build',
-  'coverage',
-  'test',
-  'tests',
-  '__tests__',
-  'e2e',
   '.next',
   '.nuxt',
 ]);

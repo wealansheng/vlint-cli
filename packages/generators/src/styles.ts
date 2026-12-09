@@ -13,6 +13,7 @@ import type {
   StyleDialect,
   StyleTool,
 } from '@vlint/shared';
+import { IGNORED_DIRECTORIES } from '@vlint/shared';
 import { accepted, declarations } from './compatibility.js';
 import { STYLE_CATALOG, STYLELINT_PROFILES } from './catalog.js';
 import { TEST_IGNORES } from './templates.js';
@@ -367,12 +368,7 @@ function styleConfiguration(
   const config = {
     extends: ['stylelint-config-standard'],
     ignoreFiles: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/build/**',
-      '**/coverage/**',
-      '**/.vlint/**',
-      '**/.git/**',
+      ...IGNORED_DIRECTORIES.map((directory) => `**/${directory}/**`),
       ...TEST_IGNORES,
       ...(['scss', 'sass', 'less', 'vue'] as const)
         .filter((dialect) => !dialects.includes(dialect))

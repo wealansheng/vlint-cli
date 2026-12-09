@@ -147,6 +147,14 @@ export async function beginTransaction(
         t('transaction.invalid', { path: journalName(id) }),
         2,
       );
+    const ignore = await validatePath(root, '.vlint/.gitignore', io, locale);
+    try {
+      await durableFile(ignore, '*\n', 0o644, io);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      // Preserve an existing custom ignore file, and refuse links at this path.
+      await validatePath(root, '.vlint/.gitignore', io, locale);
+    }
     await publish(root, journal, io, locale);
   } catch (error) {
     await assertOwnership();

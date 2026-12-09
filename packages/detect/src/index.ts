@@ -94,6 +94,7 @@ const CANDIDATES = [
   '.husky/install.mjs',
   '.husky/.gitignore',
   '.prettierignore',
+  '.gitignore',
   'tsconfig.json',
   'pnpm-workspace.yaml',
   '.yarnrc.yml',

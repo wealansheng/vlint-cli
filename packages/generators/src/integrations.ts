@@ -16,6 +16,7 @@ import {
   STAGED_COMMAND,
   STAGED_RUNNER,
   stagedConfig,
+  withInternalIgnore,
 } from './hook-templates.js';
 
 interface Integration {
@@ -209,6 +210,9 @@ export function addIntegrations(
   const staged = applyIntegration(plan, snapshot, choices, {
     tool: 'lint-staged',
     files: {
+      '.gitignore': withInternalIgnore(
+        snapshot.files['.gitignore']?.content ?? null,
+      ),
       'lint-staged.config.mjs': stagedConfig(
         eslint,
         prettier,
@@ -227,6 +231,7 @@ export function addIntegrations(
       ),
     ],
     reasons: stagedReasons,
+    mergedFiles: ['.gitignore'],
     replaceable: !stagedReasons.length,
   });
   if (!wantsHusky) return;

@@ -1,18 +1,17 @@
 import type { ResolvedChoices } from '@vlint/shared';
+import { IGNORED_DIRECTORIES, TEST_DIRECTORIES } from '@vlint/shared';
 import { ELEMENT_APIS } from '@vlint/utils';
 
 export const PRETTIER_CONFIG = '{}\n';
 export const TEST_IGNORES = [
-  '**/test/**',
-  '**/tests/**',
-  '**/__tests__/**',
-  '**/e2e/**',
+  ...TEST_DIRECTORIES.map((directory) => `**/${directory}/**`),
   '**/*.test.*',
   '**/*.spec.*',
   '**/*.e2e-spec.*',
 ];
 export const PRETTIER_IGNORE =
-  'node_modules/\ndist/\nbuild/\ncoverage/\n.vlint/\npackage-lock.json\npnpm-lock.yaml\n' +
+  IGNORED_DIRECTORIES.map((directory) => `**/${directory}/`).join('\n') +
+  '\npackage-lock.json\npnpm-lock.yaml\n' +
   TEST_IGNORES.join('\n') +
   '\n';
 
@@ -58,7 +57,7 @@ export function eslintConfig(
       : []),
     '',
     'export default [',
-    `  { ignores: ${JSON.stringify(['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.vlint/**', ...TEST_IGNORES])} },`,
+    `  { ignores: ${JSON.stringify([...IGNORED_DIRECTORIES.map((directory) => `**/${directory}/**`), ...TEST_IGNORES])} },`,
     `  { ...js.configs.recommended, files: ${codeFiles} },`,
     ...(ts
       ? [

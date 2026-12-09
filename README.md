@@ -142,6 +142,8 @@ React 插件当前不接受 ESLint 10，因此已有 ESLint 10 的 React 项目�
 
 生成的 ESLint、Prettier 和 Stylelint 配置默认忽略 `test/`、`tests/`、`__tests__/`、`e2e/` 目录，以及 `*.test.*`、`*.spec.*`、`*.e2e-spec.*` 文件；样式检测与暂存检查也过滤这些测试路径，不修改这些测试文件。
 
+默认检查范围还排除 `node_modules/`、`.git/`、`.vlint/`、`dist/`、`build/`、`coverage/`、`.cache/`、`.turbo/`、`.superpowers/` 和 `.zcode/`。暂存运行器在启动 ESLint、Prettier 或 Stylelint 前统一过滤这些路径，强制暂存的备份也不会作为业务代码检查或格式化；不依赖用户现有配置是否已经忽略它们。
+
 首版拒绝 workspace 根及其子项目、Yarn/Bun、Next/Nuxt 专用项目；不迁移 eslintrc，初始化期间不运行 lint 或格式化业务代码。
 
 ## 暂存检查与提交钩子
@@ -155,6 +157,16 @@ lint-staged 会生成 `lint-staged.config.mjs`、`scripts/vlint-staged.mjs` 和 
 兼容配置默认保留，按已确认的语法范围分配任务。例如 CSS 配置不会因为项目新增 Vue 文件就自动检查 Vue；常见的 `**/*.vue`、`*.scss` 等扩展名覆盖会按配置顺序解析。动态配置、未知预设/插件、缺少声明的解析器或无法确定的覆盖范围会保留并说明跳过原因。复用的 Stylelint 及其已声明依赖也纳入安装结果校验，不执行用户配置来探测兼容性。
 
 Husky 还会生成 `.husky/pre-commit`、`.husky/install.mjs` 与 bootstrap 忽略规则。已有 `prepare` 脚本会保留，并在成功后执行 `node .husky/install.mjs`，重复执行不会重复追加。目标必须位于 Git 仓库根目录；vlint 不自动执行 git init，不覆盖自定义 core.hooksPath，也不会替换原生 Git hooks 目录中的已有文件。
+
+生成的 Node 脚本显式导入使用的 Node API，包括 `console`，可在仅为业务代码声明浏览器 globals 的自定义 ESLint 配置下检查，无需覆盖用户规则。接入 lint-staged/Husky 时，会在保留原内容、换行和注释的基础上为根 `.gitignore` 补充 `.vlint/`，并纳入预览、备份和并发修改校验。
+
+已经被 Git 跟踪或暂存的 `.vlint` 文件不会因为新增忽略规则而自动移出索引。需要在目标项目中手动执行以下命令，保留本地备份并停止跟踪内部数据：
+
+```sh
+git rm -r --cached --ignore-unmatch -- .vlint
+```
+
+更新过的生成脚本也需要重新暂存后再提交。首次接入大量文件时，Windows 的 lint-staged 可能因命令行长度限制分成多个 chunk；某个任务出现真实 lint 错误后，其他任务显示 `SIGKILL` 通常是失败后的取消结果，应先处理首个具体错误。
 
 `--dry-run` 仅做只读检测和预览，不修改 Git 配置；`--no-install` 写入配置后保留钩子为待激活状态。安装完成后可执行 `node .husky/install.mjs` 激活。`HUSKY=0`、CI 或 production 环境会跳过自动激活并明确提示，恢复正常环境后可再次运行 vlint。已有配置冲突默认保留，交互确认后才会备份替换；lint-staged 无法安全配置时，Husky 也会一起跳过。
 
@@ -181,6 +193,8 @@ Husky 还会生成 `.husky/pre-commit`、`.husky/install.mjs` 与 bootstrap 忽�
 package.json 仅修改明确批准的字段，保留未知字段、已有依赖分区、缩进和换行。写入前重新校验检测时的文件摘要，发现并发修改或符号链接异常即停止。
 
 原文件保存在 `.vlint/backups/<run-id>/`，包括替换前的 package.json。写入阶段失败时恢复已提交的文件；若恢复过程中发现外部修改，保留其内容并报告手动恢复位置。项目锁 `.vlint/transaction.lock` 覆盖配置写入、依赖安装及 Husky 激活，防止多个 vlint 进程并发修改同一项目。
+
+事务目录首次创建时会补充 `.vlint/.gitignore`，默认忽略其中全部内部数据；已有自定义文件保留，不覆盖或跟随符号链接。该本地保护与钩子接入时的根忽略规则配合使用，不修改 Git 暂存区。
 
 每次实际变更或待安装操作都会在 `.vlint/transactions/<run-id>.json` 中记录阶段、文件前后摘要、备份对应关系、已完成暂存的文件和当前安装子进程。记录采用同目录临时文件、刷盘和重命名更新。纯预览、取消以及配置与依赖均已满足的重复执行不会创建事务记录。
 

@@ -1,5 +1,6 @@
 import type { Locale } from '@vlint/i18n';
 export type { Locale } from '@vlint/i18n';
+export { IGNORED_DIRECTORIES, TEST_DIRECTORIES } from './scope.js';
 export {
   INTEGRATIONS,
   INTEGRATION_ORDER,

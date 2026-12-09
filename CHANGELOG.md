@@ -1,5 +1,11 @@
 # vlint-cli
 
+## 1.4.1
+
+### Patch Changes
+
+- Fix generated Node helpers under custom browser-only ESLint configurations by explicitly importing console. Share protected directory exclusions across generated configs and all staged runners, preventing backups, agent artifacts and test files from being checked or formatted. Safely merge .vlint into Git ignore rules and create a default internal ignore file for transaction data, with regression coverage for real pre-commit failures and successful commits.
+
 ## 1.4.0
 
 ### Minor Changes
